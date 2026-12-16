@@ -1,0 +1,6 @@
+# build outputs
+RepoQoL/bin/
+RepoQoL/obj/
+*.user
+*.suo
+.vs/
