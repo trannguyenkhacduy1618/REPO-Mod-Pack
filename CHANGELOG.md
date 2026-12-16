@@ -27,3 +27,7 @@
 - Drop vật phẩm của RepoQoL chỉ chọn item thật (`physicalItem`, không disabled, prefab hợp lệ, có ResourcePath) để không rơi item vô hình/không spawn được.
 - Đã đối chiếu: MoreShopItems + NoItemSpawnLimit đúng cặp; NoOrbLimit (drop orb) + RepoQoL orb battery bổ trợ; cosmetic boxes spawn sau valuables nên không chiếm chỗ đồ; không còn mod trùng (EnemyDrops/MonsterHealthBars/SessionKit đã tắt).
 - Fingerprint giữ nguyên: 4401FC5942A1.
+
+### 16/12/2026 - Bật thanh quái bên phải
+- REPOInfoKit EnemyBar: `Enabled=true`, `Corner=TopRight`, `ShowStats=false` (danh sách quái bên phải gọn: tên + thanh máu). RepoQoL built-in vẫn vẽ thanh máu trên đầu quái.
+- Fingerprint giữ nguyên 4401FC5942A1.
