@@ -1,0 +1,178 @@
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import hashlib
+import time
+
+GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\REPO")
+BE = GAME / "BepInEx"
+OUT = Path(r"C:\Users\MEGEN\WorkBuddy AI\2026-12-09-19-55-35\output")
+OUT.mkdir(parents=True, exist_ok=True)
+ZIP = OUT / "REPO_GuiBan_2026-12-16_v4.zip"
+
+DROPSTOP = [".doorstop_version", "doorstop_config.ini", "winhttp.dll"]
+PLUGINS = [
+    "AlwaysMap-1.5.2", "InfiniteAmmo-1.2.0", "LateJoinSimple", "MorePlayersSimple",
+    "MoreShopItems_Updated-4.3.2", "MoreUIPanel", "NoItemSpawnLimit",
+    "NoOrbLimit-1.1.0", "REPOInfoKit-0.1.0", "RepoQoL",
+]
+CFGS = [
+    "BepInEx.cfg", "dev.repoqol.cfg", "com.yanyan.repo.alwaysmap.cfg",
+    "trann.infokit.cfg",
+    "com.reponoorblimit.host.cfg", "Jettcodey.MoreShopItems.cfg",
+    "cn_xc.LateJoinSimple.cfg", "cn_xc.MoreUIPanel.cfg",
+    "dyxc666.MorePlayersSimple.cfg", "HeroHanex.NoItemSpawnLimit.cfg",
+]
+
+README = """============================================================
+ R.E.P.O. - BO MOD DAY DU  (ban 16/12/2026 - v4)
+============================================================
+
+CACH CAI (3 buoc):
+  1. TAT GAME va TAT STEAM (Steam phai tat han o khay he thong).
+  2. Vao thu muc game:  Steam > REPO > chuot phai > Quan ly > Duyet file cuc bo
+     Xoa 4 thu nay neu co:  BepInEx   winhttp.dll   doorstop_config.ini   .doorstop_version
+     (Xoa sach BepInEx de khong con mod cu -> khong bi lech fingerprint.)
+  3. Giai nen file zip NAY THANG VAO thu muc game (co REPO.exe).
+     Chon "Extract here", khong tao thu muc con.
+
+  Xong. Mo game la chay. Mod KHONG tu bat game.
+
+------------------------------------------------------------
+CO GI TRONG DAY (10 mod)
+------------------------------------------------------------
+  RepoQoL 3.0.1          (mod rieng)
+                         - quai chet roi 1 vat pham 100%
+                         - CHI shotgun x2 sat thuong, vu khi khac goc
+                         - orb khong phat no
+                         - sung/tool khong ton pin, bat tu vo han, stamina vo han
+                         - chong quai spawn gan xe / trong phong nguoi choi
+                         - 8 hop my pham moi man
+                         - thanh mau quai (built-in)
+                         - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
+                         - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
+                           (hinh thoi: trang=Common, xanh la=Uncommon,
+                            xanh duong=Rare, hong tim=UltraRare)
+                         - ca doi dung chung buff/nang cap voi host (host tu dong chia)
+                         - KHONG con chu goc trai man hinh (da tat nut REPO QoL,
+                           bang TEAM, HUD LateJoin, legend cua map)
+                         - F6 mo menu RepoQoL (cua so nam ben phai, khong che map)
+  AlwaysMap 1.5.2        mini-map goc TREN TRAI, do net cao (512px, size 400):
+                         quai, DO/LOOT, xe day, dong doi, ten + gia tung mon.
+                         F4 an/hien, F5 di chuyen/chinh, M ban do lon
+                         (ban do lon cung co cosmic box + teleport)
+  LateJoinSimple 1.0.6   vao giua van (chi chu phong can); F1 mo cai dat, O mo/dong phong
+  MorePlayersSimple      gioi han nguoi choi (di kem LateJoinSimple)
+  MoreUIPanel            thu vien giao dien (di kem LateJoinSimple)
+  NoOrbLimit 1.1.0       quai chet luon roi orb, khong gioi han
+  MoreShopItems 4.3.2    shop nhieu do + them ke
+  REPOInfoKit 0.1.0      nang cap khoi dau cap 1 + hien tien
+  InfiniteAmmo 1.2.0     sung khong ton dan
+  NoItemSpawnLimit       bat buoc cho MoreShopItems (do mua duoc xep vao xe)
+
+------------------------------------------------------------
+PHIM TAT
+------------------------------------------------------------
+  F1  menu LateJoinSimple        F2  sua giao dien (MoreUIPanel)
+  F4  an/hien mini-map           F5  di chuyen/chinh mini-map
+  M   ban do lon (bam vao do de teleport)
+  F6  menu RepoQoL (cosmetic map marker, chia buff doi, ...)
+  B   mute am thanh (phim goc cua game)
+  O   (chi chu phong) mo/dong phong cho nguoi vao giua van
+  Giu Alt trai = hien chuot de bam nut
+
+------------------------------------------------------------
+NEU BI KICK / KHONG VAO DUOC
+------------------------------------------------------------
+  Mo file:  BepInEx\\LogOutput.log
+  Tim dong: Content fingerprint: XXXXXXXXXXXX
+  Chu phong va nguoi choi phai GIONG NHAU.
+  Ban v4 nay co fingerprint: __FP__
+  Khac nhau = 2 ben cai khac bo mod -> xoa sach BepInEx roi giai nen lai zip nay.
+
+------------------------------------------------------------
+MUON TAT MOD / CHINH MINI-MAP
+------------------------------------------------------------
+  Xoa thu muc tuong ung trong BepInEx\\plugins
+  (vi du xoa RepoQoL la mat drop 100% / shotgun x2).
+  Vi tri mini-map: BepInEx\\config\\com.yanyan.repo.alwaysmap.cfg
+    Vertical position = 0.02  (tren cung; doi 0.97 neu muon goc duoi trai)
+    Horizontal position = 0.01
+    Map size = 400, Map render resolution = 512
+============================================================
+"""
+
+
+def add_tree(z, src, arc):
+    n = 0
+    for p in sorted(src.rglob("*")):
+        if p.is_file():
+            z.write(p, arc + "/" + p.relative_to(src).as_posix())
+            n += 1
+    return n
+
+
+def fingerprint():
+    root = BE / "plugins"
+    parts = []
+    for d in sorted(root.iterdir(), key=lambda p: p.name):
+        if d.is_dir():
+            size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            parts.append(f"{d.name}:{size}")
+    parts.sort()
+    return hashlib.md5("|".join(parts).encode("utf-8")).hexdigest()[:12].upper(), parts
+
+
+def main():
+    fp, parts = fingerprint()
+    print("host fingerprint:", fp)
+    for p in parts:
+        print("  ", p)
+    total = 0
+    with ZipFile(ZIP, "w", ZIP_DEFLATED, compresslevel=6) as z:
+        for f in DROPSTOP:
+            p = GAME / f
+            if p.is_file():
+                z.write(p, f)
+                total += 1
+            else:
+                print("  ! missing root file:", f)
+
+        for sub in ("core", "patchers"):
+            total += add_tree(z, BE / sub, "BepInEx/" + sub)
+
+        for name in PLUGINS:
+            d = BE / "plugins" / name
+            if not d.is_dir():
+                print("  ! missing plugin folder:", name)
+                continue
+            total += add_tree(z, d, "BepInEx/plugins/" + name)
+
+        for c in CFGS:
+            p = BE / "config" / c
+            if p.is_file():
+                z.write(p, "BepInEx/config/" + c)
+                total += 1
+            else:
+                print("  ! missing cfg:", c)
+
+        icons = BE / "config" / "InfoKit"
+        if icons.is_dir():
+            total += add_tree(z, icons, "BepInEx/config/InfoKit")
+
+        z.writestr("HUONG_DAN.txt", README.replace("__FP__", fp))
+        z.writestr("PHIEN_BAN.txt",
+                   "REPO Gui Ban v4 (16/12/2026)\n"
+                   "RepoQoL 3.0.1\n"
+                   "Fingerprint: " + fp + "\n"
+                   "Plugins: " + ", ".join(parts) + "\n")
+        total += 2
+
+    print("entries:", total)
+    print("size MB: %.1f" % (ZIP.stat().st_size / 1048576))
+    print("file:", ZIP)
+
+
+if __name__ == "__main__":
+    t = time.time()
+    main()
+    print("took %.1fs" % (time.time() - t))

@@ -1,0 +1,1636 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using Photon.Pun;
+using Photon.Realtime;
+using UnityEngine;
+
+namespace RepoQoL
+{
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.0.1")]
+    public class Plugin : BaseUnityPlugin
+    {
+        internal static Plugin Instance;
+        internal static ManualLogSource Log;
+
+        // ---- Combat ------------------------------------------------------
+        public static ConfigEntry<bool> InfiniteAmmo;
+        public static ConfigEntry<bool> InfiniteBattery;
+        public static ConfigEntry<bool> InfiniteEnergy;
+        public static ConfigEntry<int> ShotgunMultiplier;
+
+        // ---- Shop --------------------------------------------------------
+        public static ConfigEntry<bool> MoreShopItems;
+        public static ConfigEntry<int> ShopItems;
+        public static ConfigEntry<int> ShopConsumables;
+        public static ConfigEntry<int> ShopUpgrades;
+        public static ConfigEntry<int> ShopHealthPacks;
+
+        // ---- Enemies -----------------------------------------------------
+        public static ConfigEntry<bool> MonsterHealthBars;
+        public static ConfigEntry<bool> DropAnyItem;
+        public static ConfigEntry<int> DropChance;
+        public static ConfigEntry<bool> SpawnGuard;
+        public static ConfigEntry<int> MinTruckDistance;
+        public static ConfigEntry<bool> NoPlayerRoomSpawn;
+
+        // ---- Orbs --------------------------------------------------------
+        public static ConfigEntry<bool> NoOrbLimit;
+        public static ConfigEntry<bool> NoOrbExplosion;
+
+        // ---- Cosmetics (coin boxes for skin pieces) ----------------------
+        public static ConfigEntry<bool> MoreCosmeticBoxes;
+        public static ConfigEntry<int> CosmeticBoxMultiplier;
+        public static ConfigEntry<int> CosmeticTokenMultiplier;
+        public static ConfigEntry<bool> ShowCosmeticMarkers;
+        public static ConfigEntry<bool> ShowCosmeticMapMarkers;
+
+        // ---- Team buffs --------------------------------------------------
+        public static ConfigEntry<bool> ShareUpgrades;
+
+        // ---- HUD ---------------------------------------------------------
+        public static ConfigEntry<bool> ShowLoadout;
+        public static ConfigEntry<bool> LoadoutShowHp;
+
+        // ---- Menu --------------------------------------------------------
+        public static ConfigEntry<bool> ShowMenu;
+        public static ConfigEntry<KeyCode> MenuKey;
+
+        private bool menuVisible;
+        private Rect windowRect = new Rect(24f, 110f, 450f, 520f);
+
+        private static Texture2D whiteTex;
+        private static GUIStyle barLabel;
+        private static GUIStyle loadoutStyle;
+        private static GUIStyle loadoutHeader;
+        internal static readonly List<EnemyHealth> Enemies = new List<EnemyHealth>();
+        internal static int CosmeticSpawned;
+        internal static readonly List<SemiFunc.Rarity> CosmeticPlan = new List<SemiFunc.Rarity>();
+        internal static int CosmeticPlanIndex;
+        internal static readonly HashSet<int> DropDone = new HashSet<int>();
+        internal static readonly AccessTools.FieldRef<EnemyHealth, int> HpRef =
+            AccessTools.FieldRefAccess<EnemyHealth, int>("healthCurrent");
+        internal static readonly AccessTools.FieldRef<PlayerHealth, int> PlayerHpRef =
+            AccessTools.FieldRefAccess<PlayerHealth, int>("health");
+        internal static readonly AccessTools.FieldRef<ItemEquippable, int> SpotIndexRef =
+            AccessTools.FieldRefAccess<ItemEquippable, int>("inventorySpotIndex");
+
+        // ---- mod-set fingerprint (host vs client must be identical) --------
+        internal static string Fingerprint = "?";
+        internal static int PluginCount;
+        internal static string MismatchWarning;
+        private static GUIStyle warnStyle;
+
+        private void Awake()
+        {
+            Instance = this;
+            Log = Logger;
+
+            InfiniteAmmo = Config.Bind("1. Combat", "Infinite ammo (guns)", false,
+                "Gun battery refill. OFF by default because the real InfiniteAmmo mod is installed.");
+            InfiniteBattery = Config.Bind("1. Combat", "Infinite tool battery", false,
+                "Flashlight / tools keep 100% charge. Client-side.");
+            InfiniteEnergy = Config.Bind("2. Stamina", "Infinite stamina", false,
+                "Sprint never drains stamina. Client-side.");
+            ShotgunMultiplier = Config.Bind("1. Combat", "Shotgun damage multiplier (host)", 2,
+                "ONLY the shotgun's pellets are multiplied by this. Every other weapon (handgun, tranq, melee, grenades...) stays 100% vanilla. Host / singleplayer only.");
+
+            MoreShopItems = Config.Bind("3. Shop", "More shop items (host)", false,
+                "Increase how many items the shop places. OFF by default because MoreShopItems mod is installed.");
+            ShopItems = Config.Bind("3. Shop", "Item count", 20, "Default game value: 8");
+            ShopConsumables = Config.Bind("3. Shop", "Consumable count", 12, "Default game value: 6");
+            ShopUpgrades = Config.Bind("3. Shop", "Upgrade count", 8, "Default game value: 3");
+            ShopHealthPacks = Config.Bind("3. Shop", "Health pack count", 5, "Default game value: 3");
+
+            MonsterHealthBars = Config.Bind("4. Enemies", "Monster health bars (built-in)", false,
+                "Draw the built-in HP bars. OFF by default because MonsterHealthBars mod is installed.");
+            DropAnyItem = Config.Bind("4. Enemies", "Enemy drops a random item (host)", true,
+                "On death a monster drops a RANDOM item from the game item list (gun, upgrade, health pack, tool...). Host only.");
+            DropChance = Config.Bind("4. Enemies", "Drop chance %", 100, "0-100. Chance that a killed monster drops an item. 100 = every kill drops exactly one.");
+            SpawnGuard = Config.Bind("4. Enemies", "Spawn guard (host)", true,
+                "Keep monsters away from the truck and out of the room a player is standing in. Host only.");
+            MinTruckDistance = Config.Bind("4. Enemies", "Min distance from truck (m)", 15,
+                "Monsters will not spawn closer than this to the truck.");
+            NoPlayerRoomSpawn = Config.Bind("4. Enemies", "No spawn in player room", true,
+                "Reject spawn points that are inside the room a player currently occupies.");
+
+            NoOrbLimit = Config.Bind("5. Orbs", "Orb never runs out (built-in)", false,
+                "Keep orb battery full. OFF by default because NoOrbLimit mod is installed.");
+            NoOrbExplosion = Config.Bind("5. Orbs", "Orbs never explode", true,
+                "The valuable orb dropped by a dead monster explodes on moon level 4+. This turns the explosion off: the orb still drops, still has its sparkle, but never blows up.");
+
+            MoreCosmeticBoxes = Config.Bind("6. Cosmetics", "More cosmetic boxes (host)", true,
+                "Spawn cosmetic token boxes (trade for skin pieces) on every level. Host / singleplayer only.");
+            CosmeticBoxMultiplier = Config.Bind("6. Cosmetics", "Boxes per level", 8,
+                "Target number of cosmetic boxes spawned per level.");
+            CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 2,
+                "Multiply tokens received from each extracted box at the result screen. Client-side.");
+            ShowCosmeticMarkers = Config.Bind("6. Cosmetics", "Show cosmetic box markers", true,
+                "Draw a colored marker + distance on screen for cosmetic boxes that are in front of you.");
+            ShowCosmeticMapMarkers = Config.Bind("6. Cosmetics", "Show cosmetic boxes on map", true,
+                "Draw a colored diamond for every cosmetic box on the AlwaysMap minimap and full map.");
+
+            ShareUpgrades = Config.Bind("9. Team buffs", "Team shares host upgrades (host)", true,
+                "Every 2 seconds the host copies the highest upgrade level anyone on the team has (health, stamina, speed, strength, jumps...) to all players, so the whole team gets the host's buffs.");
+
+            ShowMenu = Config.Bind("7. Menu", "Show settings button", false, "Show the REPO QoL button at the top-right corner. F6 always opens the menu.");
+            MenuKey = Config.Bind("7. Menu", "Menu key", KeyCode.F6, "Key that opens this window.");
+
+            ShowLoadout = Config.Bind("8. HUD", "Team loadout panel", false,
+                "Right side panel: every player, their HP and the tools/items in their 3 slots. OFF by default so the minimap stays clean.");
+            LoadoutShowHp = Config.Bind("8. HUD", "Show HP in loadout", true,
+                "Print the HP number next to each player name.");
+
+            new Harmony("dev.repoqol").PatchAll();
+            BuildFingerprint();
+            gameObject.AddComponent<NetWatch>();
+            Watchdog.Start();
+            Watchdog.Mark("plugin.awake done");
+            Logger.LogInfo("RepoQoL 3.0.1 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+        }
+
+        // A short hash of every plugin folder + the size of its DLLs. Host and client
+        // must print the SAME value, otherwise the client is missing/extra content and
+        // Photon will kick it as soon as the host starts spawning modded objects.
+        private static readonly AccessTools.FieldRef<PlayerAvatar, string> AvatarSteamID =
+            AccessTools.FieldRefAccess<PlayerAvatar, string>("steamID");
+        private static readonly int[] SharedLevels = new int[13];
+
+        internal static void SyncTeamUpgrades()
+        {
+            try
+            {
+                if (!PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient) return;
+                StatsManager sm = StatsManager.instance;
+                PunManager pm = PunManager.instance;
+                GameDirector gd = GameDirector.instance;
+                if (sm == null || pm == null || gd == null || gd.PlayerList == null) return;
+
+                List<string> ids = new List<string>();
+                for (int i = 0; i < gd.PlayerList.Count; i++)
+                {
+                    PlayerAvatar av = gd.PlayerList[i];
+                    if (av == null) continue;
+                    string id = null;
+                    try { id = AvatarSteamID(av); } catch { }
+                    if (!string.IsNullOrEmpty(id) && !ids.Contains(id)) ids.Add(id);
+                }
+                if (ids.Count < 2) return;
+
+                Func<StatsManager, Dictionary<string, int>>[] dicts = new Func<StatsManager, Dictionary<string, int>>[]
+                {
+                    x => x.playerUpgradeHealth, x => x.playerUpgradeStamina, x => x.playerUpgradeSpeed,
+                    x => x.playerUpgradeExtraJump, x => x.playerUpgradeStrength, x => x.playerUpgradeRange,
+                    x => x.playerUpgradeThrow, x => x.playerUpgradeLaunch, x => x.playerUpgradeTumbleClimb,
+                    x => x.playerUpgradeTumbleWings, x => x.playerUpgradeCrouchRest,
+                    x => x.playerUpgradeDeathHeadBattery, x => x.playerUpgradeMapPlayerCount
+                };
+                Action<PunManager, string, int>[] apply = new Action<PunManager, string, int>[]
+                {
+                    (p, id, n) => p.UpgradePlayerHealth(id, n),
+                    (p, id, n) => p.UpgradePlayerEnergy(id, n),
+                    (p, id, n) => p.UpgradePlayerSprintSpeed(id, n),
+                    (p, id, n) => p.UpgradePlayerExtraJump(id, n),
+                    (p, id, n) => p.UpgradePlayerGrabStrength(id, n),
+                    (p, id, n) => p.UpgradePlayerGrabRange(id, n),
+                    (p, id, n) => p.UpgradePlayerThrowStrength(id, n),
+                    (p, id, n) => p.UpgradePlayerTumbleLaunch(id, n),
+                    (p, id, n) => p.UpgradePlayerTumbleClimb(id, n),
+                    (p, id, n) => p.UpgradePlayerTumbleWings(id, n),
+                    (p, id, n) => p.UpgradePlayerCrouchRest(id, n),
+                    (p, id, n) => p.UpgradeDeathHeadBattery(id, n),
+                    (p, id, n) => p.UpgradeMapPlayerCount(id, n)
+                };
+                string[] names = { "health", "stamina", "speed", "extraJump", "strength", "range", "throw",
+                                   "launch", "climb", "wings", "crouchRest", "headBattery", "mapPlayers" };
+
+                for (int k = 0; k < dicts.Length; k++)
+                {
+                    Dictionary<string, int> dict = null;
+                    try { dict = dicts[k](sm); } catch { }
+                    if (dict == null) continue;
+                    int max = 0;
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        int lv;
+                        if (dict.TryGetValue(ids[i], out lv) && lv > max) max = lv;
+                    }
+                    if (max <= 0) continue;
+                    int changed = 0;
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        int cur;
+                        dict.TryGetValue(ids[i], out cur);
+                        int guard = 0;
+                        while (cur < max && guard++ < 30)
+                        {
+                            try { apply[k](pm, ids[i], 1); } catch (Exception e)
+                            { Plugin.Log?.LogWarning("Team buffs " + names[k] + " failed: " + e.Message); break; }
+                            int nw;
+                            dict.TryGetValue(ids[i], out nw);
+                            if (nw <= cur) break;
+                            cur = nw;
+                            changed++;
+                        }
+                    }
+                    if (changed > 0 || SharedLevels[k] != max)
+                    {
+                        SharedLevels[k] = max;
+                        Plugin.Log?.LogInfo("Team buffs: " + names[k] + " -> level " + max + " for " + ids.Count + " players (" + changed + " upgrades sent)");
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Team buffs sync failed: " + e.Message); }
+        }
+
+        private static void BuildFingerprint()
+        {
+            try
+            {
+                string root = Paths.PluginPath;
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) { Fingerprint = "none"; return; }
+
+                List<string> parts = new List<string>();
+                foreach (string dir in Directory.GetDirectories(root))
+                {
+                    // Sum EVERY file, not just DLLs: level mods like Tolian_Levels ship only
+                    // .repobundle assets, and a different bundle breaks the join just as hard.
+                    long size = 0;
+                    try
+                    {
+                        foreach (string file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                            size += new FileInfo(file).Length;
+                    }
+                    catch { }
+                    parts.Add(Path.GetFileName(dir) + ":" + size);
+                }
+                parts.Sort(StringComparer.Ordinal);
+                PluginCount = parts.Count;
+
+                using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
+                {
+                    byte[] hash = md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("|", parts)));
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                    for (int i = 0; i < 6; i++) sb.Append(hash[i].ToString("x2"));
+                    Fingerprint = sb.ToString().ToUpperInvariant();
+                }
+
+                if (Log != null)
+                {
+                    Log.LogInfo("Content fingerprint: " + Fingerprint + "  (" + PluginCount + " plugin folders)");
+                    Log.LogInfo("Plugins: " + string.Join(", ", parts.ToArray()));
+                }
+            }
+            catch (Exception e)
+            {
+                Fingerprint = "error";
+                if (Log != null) Log.LogWarning("Fingerprint failed: " + e.Message);
+            }
+        }
+
+        private void Update()
+        {
+            Watchdog.Tick();
+            if (MenuKey.Value != KeyCode.None && Input.GetKeyDown(MenuKey.Value)) ToggleMenu();
+            if (ShowLoadout.Value) RefreshLoadout();
+            if ((ShowCosmeticMarkers.Value || ShowCosmeticMapMarkers.Value) && Time.unscaledTime >= _nextCosmeticScan)
+            {
+                _nextCosmeticScan = Time.unscaledTime + 1f;
+                try
+                {
+                    CosmeticBoxes.Clear();
+                    CosmeticBoxes.AddRange(FindObjectsByType<CosmeticWorldObject>(FindObjectsSortMode.None));
+                }
+                catch { }
+            }
+        }
+
+        private void ToggleMenu()
+        {
+            menuVisible = !menuVisible;
+            if (!menuVisible) return;
+            float w = 450f;
+            float h = 540f;
+            float x = Mathf.Max(8f, Screen.width - w - 24f);
+            float y = Mathf.Clamp(Screen.height * 0.08f, 8f, Mathf.Max(8f, Screen.height - h - 8f));
+            windowRect = new Rect(x, y, w, h);
+        }
+
+        internal static readonly List<CosmeticWorldObject> CosmeticBoxes = new List<CosmeticWorldObject>();
+        private static float _nextCosmeticScan;
+        private static GUIStyle markerStyle;
+
+        private void DrawCosmeticMarkers()
+        {
+            if (CosmeticBoxes.Count == 0) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            if (Event.current != null && Event.current.type != EventType.Repaint) return;
+            if (whiteTex == null)
+            {
+                whiteTex = new Texture2D(1, 1);
+                whiteTex.SetPixel(0, 0, Color.white);
+                whiteTex.Apply();
+            }
+            if (markerStyle == null)
+                markerStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleLeft };
+
+            Color old = GUI.color;
+            for (int i = CosmeticBoxes.Count - 1; i >= 0; i--)
+            {
+                CosmeticWorldObject c = CosmeticBoxes[i];
+                if (c == null) { CosmeticBoxes.RemoveAt(i); continue; }
+                if (!c.isActiveAndEnabled) continue;
+                Vector3 world = c.transform.position + Vector3.up * 0.5f;
+                Vector3 sp = cam.WorldToScreenPoint(world);
+                // Only draw boxes that are actually on screen - never clamp labels to the
+                // screen corners (that used to leave stray text in the top-left corner).
+                if (sp.z <= 0f) continue;
+                if (sp.x < 0f || sp.x > Screen.width || sp.y < 0f || sp.y > Screen.height) continue;
+                float gx = sp.x;
+                float gy = Screen.height - sp.y;
+                float dist = Vector3.Distance(cam.transform.position, world);
+                Color col = CosmeticColor(c);
+                string rn = "";
+                try { rn = c.rarity.ToString(); } catch { }
+                GUI.color = new Color(0f, 0f, 0f, 0.7f);
+                GUI.DrawTexture(new Rect(gx - 7f, gy - 7f, 14f, 14f), whiteTex);
+                GUI.color = col;
+                GUI.DrawTexture(new Rect(gx - 5f, gy - 5f, 10f, 10f), whiteTex);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(gx + 9f, gy - 9f, 190f, 18f),
+                    "Cosmetic " + rn + " " + Mathf.RoundToInt(dist) + "m", markerStyle);
+            }
+            GUI.color = old;
+        }
+
+        // ================= AlwaysMap overlay (cosmetic boxes on the map) =================
+        // AlwaysMap 1.5.2 does not know about CosmeticWorldObject, so we reflect into its
+        // live instance and draw our diamonds in the same projection. Nothing is patched
+        // inside AlwaysMap; if it is missing or updated, this simply does nothing.
+        private static Component _amPlugin;
+        private static float _nextAmLookup;
+        private static FieldInfo _amVisibleField, _amMapRectField, _amFullOpenField, _amFullRectField,
+                                _amFullFloorField, _amFullReadyField, _amFullRendererField, _amVanillaField,
+                                _amNamesField, _amFrameReadyField;
+        private static MethodInfo _amVanillaProject, _amFullProject;
+        private static object _amVanillaObj, _amFullRendererObj;
+
+        private static void EnsureAlwaysMapRefs()
+        {
+            if (_amPlugin != null && _amVanillaObj != null && _amVanillaProject != null &&
+                _amFullRendererObj != null && _amFullProject != null) return;
+            if (Time.unscaledTime < _nextAmLookup) return;
+            _nextAmLookup = Time.unscaledTime + 1f;
+            try
+            {
+                Type t = AccessTools.TypeByName("AlwaysMap.Plugin");
+                if (t == null) return;
+                UnityEngine.Object o = UnityEngine.Object.FindFirstObjectByType(t);
+                if (o == null) return;
+                _amPlugin = o as Component;
+                const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                if (_amVisibleField == null) _amVisibleField = t.GetField("visible", F);
+                if (_amMapRectField == null) _amMapRectField = t.GetField("currentMapRect", F);
+                if (_amFullOpenField == null) _amFullOpenField = t.GetField("fullOpen", F);
+                if (_amFullRectField == null) _amFullRectField = t.GetField("fullMapRect", F);
+                if (_amFullFloorField == null) _amFullFloorField = t.GetField("fullFloor", F);
+                if (_amFullReadyField == null) _amFullReadyField = t.GetField("fullFrameReady", F);
+                if (_amFullRendererField == null) _amFullRendererField = t.GetField("fullRenderer", F);
+                if (_amVanillaField == null) _amVanillaField = t.GetField("vanilla", F);
+                if (_amNamesField == null) _amNamesField = t.GetField("namesOn", F);
+                if (_amFrameReadyField == null) _amFrameReadyField = t.GetField("frameReady", F);
+                if (_amVanillaField != null) _amVanillaObj = _amVanillaField.GetValue(_amPlugin);
+                if (_amVanillaObj != null && _amVanillaProject == null)
+                    _amVanillaProject = _amVanillaObj.GetType().GetMethod("Project", new[] { typeof(Vector3) });
+                if (_amFullRendererField != null)
+                {
+                    _amFullRendererObj = _amFullRendererField.GetValue(_amPlugin);
+                    if (_amFullRendererObj != null && _amFullProject == null)
+                        _amFullProject = _amFullRendererObj.GetType().GetMethod("Project", new[] { typeof(Vector3) });
+                }
+            }
+            catch { }
+        }
+
+        private static int AmFloor(float y) { return Mathf.FloorToInt((y + 0.1f) / 4f); }
+
+        private static Color CosmeticColor(CosmeticWorldObject c)
+        {
+            try
+            {
+                switch (c.rarity)
+                {
+                    case SemiFunc.Rarity.Common: return new Color(0.95f, 0.95f, 0.95f, 0.98f);
+                    case SemiFunc.Rarity.Uncommon: return new Color(0.25f, 0.95f, 0.45f, 0.98f);
+                    case SemiFunc.Rarity.Rare: return new Color(0.25f, 0.7f, 1f, 0.98f);
+                    default: return new Color(1f, 0.35f, 0.95f, 0.98f);
+                }
+            }
+            catch { return Color.white; }
+        }
+
+        private static void DrawDiamond(float cx, float cy, Color col, float half)
+        {
+            Texture2D tex = WhiteTex();
+            Color old = GUI.color;
+            Matrix4x4 m = GUI.matrix;
+            try
+            {
+                GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy));
+                GUI.color = new Color(0f, 0f, 0f, 0.9f);
+                GUI.DrawTexture(new Rect(cx - half - 1.5f, cy - half - 1.5f, (half + 1.5f) * 2f, (half + 1.5f) * 2f), tex);
+                GUI.color = col;
+                GUI.DrawTexture(new Rect(cx - half, cy - half, half * 2f, half * 2f), tex);
+            }
+            finally
+            {
+                GUI.matrix = m;
+                GUI.color = old;
+            }
+        }
+
+        private void DrawCosmeticOnAlwaysMap()
+        {
+            if (CosmeticBoxes.Count == 0) return;
+            if (Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (!SemiFunc.RunIsLevel()) return;
+            EnsureAlwaysMapRefs();
+            if (_amPlugin == null || _amVanillaObj == null || _amVanillaProject == null) return;
+            try
+            {
+                bool fullOpen = _amFullOpenField != null && (bool)_amFullOpenField.GetValue(_amPlugin);
+                if (fullOpen)
+                {
+                    if (_amFullRendererField != null)
+                    {
+                        object fr = _amFullRendererField.GetValue(_amPlugin);
+                        if (fr != null)
+                        {
+                            _amFullRendererObj = fr;
+                            if (_amFullProject == null)
+                                _amFullProject = fr.GetType().GetMethod("Project", new[] { typeof(Vector3) });
+                        }
+                    }
+                    if (_amFullRectField == null || _amFullFloorField == null || _amFullRendererObj == null || _amFullProject == null) return;
+                    if (_amFullReadyField != null && !(bool)_amFullReadyField.GetValue(_amPlugin)) return;
+                    Rect rect = (Rect)_amFullRectField.GetValue(_amPlugin);
+                    int floor = (int)_amFullFloorField.GetValue(_amPlugin);
+                    bool names = false;
+                    try
+                    {
+                        if (_amNamesField != null)
+                        {
+                            ConfigEntry<bool> ce = _amNamesField.GetValue(_amPlugin) as ConfigEntry<bool>;
+                            if (ce != null) names = ce.Value;
+                        }
+                    }
+                    catch { }
+                    for (int i = 0; i < CosmeticBoxes.Count; i++)
+                    {
+                        CosmeticWorldObject c = CosmeticBoxes[i];
+                        if (c == null || !c.isActiveAndEnabled) continue;
+                        Vector3 wpos = c.transform.position;
+                        if (AmFloor(wpos.y) != floor) continue;
+                        Vector2 p = (Vector2)_amFullProject.Invoke(_amFullRendererObj, new object[] { wpos });
+                        if (p.x < -20f || p.y < -20f || p.x > rect.width + 20f || p.y > rect.height + 20f) continue;
+                        float sx = rect.x + p.x, sy = rect.y + p.y;
+                        DrawDiamond(sx, sy, CosmeticColor(c), 5.5f);
+                        if (names)
+                        {
+                            if (markerStyle == null)
+                                markerStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleLeft };
+                            string rn = "";
+                            try { rn = c.rarity.ToString(); } catch { }
+                            Color old = GUI.color;
+                            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+                            GUI.Label(new Rect(sx + 9f, sy - 8f, 170f, 18f), "Cosmetic " + rn, markerStyle);
+                            GUI.color = Color.white;
+                            GUI.Label(new Rect(sx + 8f, sy - 9f, 170f, 18f), "Cosmetic " + rn, markerStyle);
+                            GUI.color = old;
+                        }
+                    }
+                    return;
+                }
+
+                if (_amVisibleField != null)
+                {
+                    ConfigEntry<bool> vis = _amVisibleField.GetValue(_amPlugin) as ConfigEntry<bool>;
+                    if (vis != null && !vis.Value) return;
+                }
+                if (_amFrameReadyField != null && !(bool)_amFrameReadyField.GetValue(_amPlugin)) return;
+                if (_amMapRectField == null) return;
+                Rect mapRect = (Rect)_amMapRectField.GetValue(_amPlugin);
+                if (mapRect.width < 10f || mapRect.height < 10f) return;
+                if (PlayerController.instance == null) return;
+                int pfloor = AmFloor(PlayerController.instance.transform.position.y);
+                for (int i = 0; i < CosmeticBoxes.Count; i++)
+                {
+                    CosmeticWorldObject c = CosmeticBoxes[i];
+                    if (c == null || !c.isActiveAndEnabled) continue;
+                    Vector3 wpos = c.transform.position;
+                    if (AmFloor(wpos.y) != pfloor) continue;
+                    Vector2 p = (Vector2)_amVanillaProject.Invoke(_amVanillaObj, new object[] { wpos });
+                    if (p.x < 0f || p.y < 0f || p.x > mapRect.width || p.y > mapRect.height) continue;
+                    DrawDiamond(mapRect.x + p.x, mapRect.y + p.y, CosmeticColor(c), 4.5f);
+                }
+            }
+            catch { }
+        }
+
+        // ================= GUI =================
+        private void OnGUI()
+        {
+            // Draw on top of AlwaysMap (lower depth is rendered later).
+            GUI.depth = -1000;
+            if (MonsterHealthBars.Value) DrawHealthBars();
+            if (ShowCosmeticMarkers.Value) DrawCosmeticMarkers();
+            if (ShowCosmeticMapMarkers.Value) DrawCosmeticOnAlwaysMap();
+            if (ShowLoadout.Value && !menuVisible) DrawLoadout();
+            DrawMismatchWarning();
+
+            if (ShowMenu.Value)
+            {
+                string label = menuVisible ? "Hide REPO QoL" : "REPO QoL (" + MenuKey.Value + ")";
+                if (GUI.Button(new Rect(Screen.width - 170f, 16f, 150f, 28f), label))
+                    ToggleMenu();
+            }
+
+            if (menuVisible)
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.0.1");
+        }
+
+        private void DrawWindow(int id)
+        {
+            GUILayout.BeginVertical();
+            GUILayout.Space(20f);
+
+            GUILayout.Label("COMBAT");
+            IntRow(" Shotgun damage x", ShotgunMultiplier, 1, 10);
+            InfiniteAmmo.Value = GUILayout.Toggle(InfiniteAmmo.Value, " Infinite ammo (built-in)");
+            InfiniteBattery.Value = GUILayout.Toggle(InfiniteBattery.Value, " Infinite battery (tools)");
+            InfiniteEnergy.Value = GUILayout.Toggle(InfiniteEnergy.Value, " Infinite stamina");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("ENEMIES");
+            DropAnyItem.Value = GUILayout.Toggle(DropAnyItem.Value, " Monster drops a random item");
+            IntRow("  Drop chance %", DropChance, 0, 100);
+            SpawnGuard.Value = GUILayout.Toggle(SpawnGuard.Value, " Spawn guard (truck / players)");
+            IntRow("  Min truck dist", MinTruckDistance, 0, 60);
+            NoPlayerRoomSpawn.Value = GUILayout.Toggle(NoPlayerRoomSpawn.Value, " Never in a player's room");
+            MonsterHealthBars.Value = GUILayout.Toggle(MonsterHealthBars.Value, " Built-in health bars");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("SHOP / ORBS");
+            MoreShopItems.Value = GUILayout.Toggle(MoreShopItems.Value, " More shop items (built-in)");
+            NoOrbLimit.Value = GUILayout.Toggle(NoOrbLimit.Value, " Orb never runs out (built-in)");
+            NoOrbExplosion.Value = GUILayout.Toggle(NoOrbExplosion.Value, " Orbs never explode");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("COSMETICS (coin boxes)");
+            MoreCosmeticBoxes.Value = GUILayout.Toggle(MoreCosmeticBoxes.Value, " More cosmetic boxes");
+            IntRow("  Boxes / level", CosmeticBoxMultiplier, 1, 20);
+            IntRow("  Token x", CosmeticTokenMultiplier, 1, 20);
+            ShowCosmeticMarkers.Value = GUILayout.Toggle(ShowCosmeticMarkers.Value, " Show cosmetic box markers on screen");
+            ShowCosmeticMapMarkers.Value = GUILayout.Toggle(ShowCosmeticMapMarkers.Value, " Show cosmetic boxes on minimap / full map");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("TEAM BUFFS");
+            ShareUpgrades.Value = GUILayout.Toggle(ShareUpgrades.Value, " Team shares host upgrades (host)");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("HUD");
+            ShowLoadout.Value = GUILayout.Toggle(ShowLoadout.Value, " Team loadout panel (left)");
+            LoadoutShowHp.Value = GUILayout.Toggle(LoadoutShowHp.Value, " Show HP in panel");
+
+            GUILayout.Space(6f);
+            GUILayout.Label("Host options only work when YOU are the room host.");
+            if (GUILayout.Button("Apply shop settings now")) ApplyShopSettings();
+            if (GUILayout.Button("Close")) menuVisible = false;
+
+            GUILayout.EndVertical();
+            GUI.DragWindow();
+        }
+
+        private static void IntRow(string label, ConfigEntry<int> entry, int min, int max)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(150f));
+            if (GUILayout.Button("-", GUILayout.Width(26f))) entry.Value = Mathf.Clamp(entry.Value - 1, min, max);
+            GUILayout.Label(entry.Value.ToString(), GUILayout.Width(40f));
+            if (GUILayout.Button("+", GUILayout.Width(26f))) entry.Value = Mathf.Clamp(entry.Value + 1, min, max);
+            GUILayout.EndHorizontal();
+        }
+
+        internal static void ApplyShopSettings()
+        {
+            try
+            {
+                ShopManager sm = ShopManager.instance;
+                if (sm == null || !MoreShopItems.Value) return;
+                sm.itemSpawnTargetAmount = ShopItems.Value;
+                sm.itemConsumablesAmount = ShopConsumables.Value;
+                sm.itemUpgradesAmount = ShopUpgrades.Value;
+                sm.itemHealthPacksAmount = ShopHealthPacks.Value;
+            }
+            catch (Exception e) { Log?.LogWarning("ApplyShopSettings failed: " + e.Message); }
+        }
+
+        // ---- spawn helpers -------------------------------------------------
+        internal static bool InAnyPlayerRoom(LevelPoint p)
+        {
+            if (p == null || p.Room == null) return false;
+            List<PlayerAvatar> players = SemiFunc.PlayerGetList();
+            if (players == null) return false;
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerAvatar pa = players[i];
+                if (pa == null || pa.RoomVolumeCheck == null) continue;
+                List<RoomVolume> rooms = pa.RoomVolumeCheck.CurrentRooms;
+                if (rooms == null) continue;
+                for (int j = 0; j < rooms.Count; j++)
+                    if (rooms[j] == p.Room) return true;
+            }
+            return false;
+        }
+
+        internal static bool NearAnyPlayer(Vector3 pos, float radius)
+        {
+            List<PlayerAvatar> players = SemiFunc.PlayerGetList();
+            if (players == null) return false;
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerAvatar pa = players[i];
+                if (pa == null) continue;
+                if (Vector3.Distance(pos, pa.transform.position) < radius) return true;
+            }
+            return false;
+        }
+
+        internal static Vector3 TruckPosition()
+        {
+            try
+            {
+                LevelGenerator lg = LevelGenerator.Instance;
+                if (lg != null && lg.LevelPathTruck != null)
+                    return lg.LevelPathTruck.transform.position;
+            }
+            catch { }
+            return Vector3.zero;
+        }
+
+        internal static LevelPoint PickSafePoint()
+        {
+            List<LevelPoint> all = SemiFunc.LevelPointsGetAll();
+            if (all == null || all.Count == 0) return null;
+
+            Vector3 truck = TruckPosition();
+            float minTruck = Mathf.Max(0f, MinTruckDistance.Value);
+
+            LevelPoint best = null;
+            float bestDist = -1f;
+            for (int i = 0; i < all.Count; i++)
+            {
+                LevelPoint p = all[i];
+                if (p == null || p.Truck) continue;
+                float d = Vector3.Distance(p.transform.position, truck);
+                if (SpawnGuard.Value && d < minTruck) continue;
+                if (NoPlayerRoomSpawn.Value && InAnyPlayerRoom(p)) continue;
+                if (d > bestDist) { bestDist = d; best = p; }
+            }
+            return best;
+        }
+
+        // ---- team loadout panel --------------------------------------------
+        // Shows every player with their HP and the tools/items sitting in their three
+        // inventory slots, plus whatever they are carrying in their hands.
+        internal sealed class LoadoutRow
+        {
+            internal string Name;
+            internal int Hp;
+            internal string Hand;
+            internal readonly string[] Slots = new string[3];
+        }
+
+        internal static readonly List<LoadoutRow> Loadout = new List<LoadoutRow>();
+        private static float _nextLoadoutRefresh;
+
+        private void RefreshLoadout()
+        {
+            if (Time.unscaledTime < _nextLoadoutRefresh) return;
+            _nextLoadoutRefresh = Time.unscaledTime + 0.5f;
+
+            Loadout.Clear();
+            try
+            {
+                if (!SemiFunc.RunIsLevel()) return;
+                List<PlayerAvatar> players = SemiFunc.PlayerGetList();
+                if (players == null || players.Count == 0) return;
+
+                // One scan per refresh: which item sits in which slot, per owner.
+                Dictionary<int, string[]> byOwner = new Dictionary<int, string[]>();
+                ItemEquippable[] equipped = null;
+                try { equipped = UnityEngine.Object.FindObjectsByType<ItemEquippable>(FindObjectsSortMode.None); }
+                catch { }
+
+                if (equipped != null)
+                {
+                    for (int i = 0; i < equipped.Length; i++)
+                    {
+                        ItemEquippable item = equipped[i];
+                        if (item == null) continue;
+                        int slot = SpotIndexRef(item);
+                        if (slot < 0 || slot > 2) continue;
+                        PlayerAvatar owner = null;
+                        try { owner = item.GetOwnerPlayerAvatar(); } catch { }
+                        if (owner == null) continue;
+
+                        int key = owner.GetInstanceID();
+                        string[] arr;
+                        if (!byOwner.TryGetValue(key, out arr)) { arr = new string[3]; byOwner[key] = arr; }
+                        arr[slot] = ItemName(item);
+                    }
+                }
+
+                for (int i = 0; i < players.Count; i++)
+                {
+                    PlayerAvatar pa = players[i];
+                    if (pa == null) continue;
+
+                    LoadoutRow row = new LoadoutRow();
+                    try { row.Name = SemiFunc.PlayerGetName(pa); } catch { }
+                    if (string.IsNullOrEmpty(row.Name)) row.Name = "Player " + (i + 1);
+                    try { if (pa.playerHealth != null) row.Hp = PlayerHpRef(pa.playerHealth); } catch { }
+                    row.Hand = HandItemName(pa);
+
+                    string[] arr;
+                    if (byOwner.TryGetValue(pa.GetInstanceID(), out arr))
+                        for (int s = 0; s < 3; s++) row.Slots[s] = arr[s];
+
+                    Loadout.Add(row);
+                }
+            }
+            catch (Exception e) { Log?.LogWarning("Loadout refresh failed: " + e.Message); }
+        }
+
+        private static string ItemName(ItemEquippable item)
+        {
+            try
+            {
+                ItemAttributes attr = item.GetComponent<ItemAttributes>();
+                if (attr != null && attr.item != null && !string.IsNullOrEmpty(attr.item.itemName))
+                    return Clean(attr.item.itemName);
+            }
+            catch { }
+            return Clean(item.name);
+        }
+
+        private static string HandItemName(PlayerAvatar pa)
+        {
+            try
+            {
+                PhysGrabber grabber = pa.physGrabber;
+                if (grabber == null) return null;
+                Transform held = grabber.grabbedObjectTransform;
+                if (held == null) return null;
+
+                ItemAttributes attr = held.GetComponentInParent<ItemAttributes>();
+                if (attr != null && attr.item != null && !string.IsNullOrEmpty(attr.item.itemName))
+                    return Clean(attr.item.itemName);
+                return Clean(held.name);
+            }
+            catch { return null; }
+        }
+
+        private static string Clean(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            return raw.Replace("(Clone)", "").Replace("Item ", "").Trim();
+        }
+
+        private void DrawLoadout()
+        {
+            if (Loadout.Count == 0) return;
+
+            if (loadoutStyle == null)
+            {
+                loadoutStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, richText = true };
+                loadoutHeader = new GUIStyle(loadoutStyle) { fontStyle = FontStyle.Bold };
+            }
+
+            const float w = 500f;
+            float x = Mathf.Max(12f, Screen.width - w - 16f);
+            float y = 56f;
+            float height = Loadout.Count * 18f + 26f;
+
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(new Rect(x - 6f, y - 5f, w + 12f, height), WhiteTex());
+            GUI.color = old;
+
+            GUI.Label(new Rect(x, y, w, 18f), "TEAM  (" + Loadout.Count + ")", loadoutHeader);
+            y += 20f;
+
+            for (int i = 0; i < Loadout.Count; i++)
+            {
+                LoadoutRow r = Loadout[i];
+                string line = "<b>" + r.Name + "</b>";
+                if (LoadoutShowHp.Value) line += "  <color=#8FD3FF>" + r.Hp + "hp</color>";
+
+                for (int s = 0; s < 3; s++)
+                {
+                    string v = string.IsNullOrEmpty(r.Slots[s]) ? "-" : r.Slots[s];
+                    line += "  [" + v + "]";
+                }
+                if (!string.IsNullOrEmpty(r.Hand)) line += "   &gt; " + r.Hand;
+
+                GUI.Label(new Rect(x, y, w, 18f), line, loadoutStyle);
+                y += 18f;
+            }
+        }
+
+        private void DrawMismatchWarning()
+        {
+            if (string.IsNullOrEmpty(MismatchWarning)) return;
+            if (warnStyle == null)
+            {
+                warnStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 18,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter,
+                    richText = true
+                };
+            }
+            Rect r = new Rect(0f, Screen.height * 0.18f, Screen.width, 34f);
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(new Rect(r.x, r.y - 4f, r.width, r.height + 8f), WhiteTex());
+            GUI.color = new Color(1f, 0.35f, 0.35f, 1f);
+            GUI.Label(r, MismatchWarning, warnStyle);
+            GUI.color = Color.white;
+        }
+
+        private static Texture2D WhiteTex()
+        {
+            if (whiteTex == null)
+            {
+                whiteTex = new Texture2D(1, 1);
+                whiteTex.SetPixel(0, 0, Color.white);
+                whiteTex.Apply();
+            }
+            return whiteTex;
+        }
+
+        // ---- health bars (fallback only) -----------------------------------
+        private void DrawHealthBars()
+        {
+            if (Enemies.Count == 0) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            if (whiteTex == null)
+            {
+                whiteTex = new Texture2D(1, 1);
+                whiteTex.SetPixel(0, 0, Color.white);
+                whiteTex.Apply();
+            }
+            if (barLabel == null)
+                barLabel = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleCenter };
+
+            Color old = GUI.color;
+            for (int i = Enemies.Count - 1; i >= 0; i--)
+            {
+                EnemyHealth e = Enemies[i];
+                if (e == null) { Enemies.RemoveAt(i); continue; }
+                int hp;
+                try { hp = HpRef(e); } catch { continue; }
+                int max = e.health;
+                if (max <= 0 || hp <= 0) continue;
+
+                Transform t = e.meshParent != null ? e.meshParent : e.transform;
+                if (t == null) continue;
+                Vector3 sp = cam.WorldToScreenPoint(t.position + Vector3.up * 0.8f);
+                if (sp.z <= 0f) continue;
+
+                float x = sp.x - 40f, y = Screen.height - sp.y;
+                float frac = Mathf.Clamp01((float)hp / (float)max);
+
+                GUI.color = new Color(0f, 0f, 0f, 0.65f);
+                GUI.DrawTexture(new Rect(x - 2f, y - 2f, 84f, 12f), whiteTex);
+                GUI.color = Color.Lerp(new Color(0.9f, 0.2f, 0.2f, 0.95f), new Color(0.25f, 0.85f, 0.3f, 0.95f), frac);
+                GUI.DrawTexture(new Rect(x, y, 80f * frac, 8f), whiteTex);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(x - 10f, y - 18f, 100f, 16f), hp + " / " + max, barLabel);
+            }
+            GUI.color = old;
+        }
+    }
+
+    // ================= Refs =================
+    internal static class Refs
+    {
+        internal static readonly AccessTools.FieldRef<ItemGun, ItemBattery> GunBattery =
+            AccessTools.FieldRefAccess<ItemGun, ItemBattery>("itemBattery");
+        internal static readonly AccessTools.FieldRef<ItemGun, HurtCollider> GunHurtCollider =
+            AccessTools.FieldRefAccess<ItemGun, HurtCollider>("hurtCollider");
+        internal static readonly AccessTools.FieldRef<ItemGunRevolver, ItemBattery> RevolverBattery =
+            AccessTools.FieldRefAccess<ItemGunRevolver, ItemBattery>("itemBattery");
+        internal static readonly AccessTools.FieldRef<ItemOrb, ItemBattery> OrbBattery =
+            AccessTools.FieldRefAccess<ItemOrb, ItemBattery>("itemBattery");
+        internal static readonly AccessTools.FieldRef<EnemyParent, LevelPoint> FirstPoint =
+            AccessTools.FieldRefAccess<EnemyParent, LevelPoint>("firstSpawnPoint");
+    }
+
+    // ---- Infinite ammo fallback ----
+    [HarmonyPatch(typeof(ItemGun), "Shoot")]
+    internal static class PatchGunShoot
+    {
+        private static void Prefix(ItemGun __instance)
+        {
+            if (!Plugin.InfiniteAmmo.Value) return;
+            try
+            {
+                ItemBattery b = Refs.GunBattery(__instance);
+                if (b != null && b.batteryLife <= 0f) b.SetBatteryLife(100);
+            }
+            catch { }
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemGunRevolver), "TriggerPull")]
+    internal static class PatchRevolver
+    {
+        private static void Prefix(ItemGunRevolver __instance)
+        {
+            if (!Plugin.InfiniteAmmo.Value) return;
+            try
+            {
+                ItemBattery b = Refs.RevolverBattery(__instance);
+                if (b != null && b.batteryLife <= 0f) b.SetBatteryLife(100);
+            }
+            catch { }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerController), "FixedUpdate")]
+    internal static class PatchStamina
+    {
+        private static void Postfix(PlayerController __instance)
+        {
+            if (!Plugin.InfiniteEnergy.Value) return;
+            __instance.EnergyCurrent = __instance.EnergyStart;
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemBattery), "Update")]
+    internal static class PatchToolBattery
+    {
+        private static void Postfix(ItemBattery __instance)
+        {
+            if (!Plugin.InfiniteBattery.Value) return;
+            if (__instance.batteryLife < 100f) __instance.SetBatteryLife(100);
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemOrb), "StateActive")]
+    internal static class PatchOrb
+    {
+        private static void Postfix(ItemOrb __instance)
+        {
+            if (!Plugin.NoOrbLimit.Value) return;
+            try
+            {
+                ItemBattery b = Refs.OrbBattery(__instance);
+                if (b != null && b.batteryLife < 100f) b.SetBatteryLife(100);
+            }
+            catch { }
+        }
+    }
+
+    // ---- Shotgun-only damage boost (host) ----
+    // ItemGun.ShootBulletRPC instantiates the bullet and stores its HurtCollider in
+    // ItemGun.hurtCollider. We only touch the shotgun's bullets; every other weapon keeps
+    // its vanilla damage. Done on the bullet instance, right before it can hit anything.
+    [HarmonyPatch(typeof(ItemGun), "ShootBulletRPC")]
+    internal static class PatchGunBullet
+    {
+        private static bool loggedOnce;
+
+        private static void Postfix(ItemGun __instance)
+        {
+            int mult = Plugin.ShotgunMultiplier.Value;
+            if (mult <= 1) return;
+            try
+            {
+                if (__instance == null) return;
+                string n = __instance.gameObject.name;
+                if (n.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+                HurtCollider hc = Refs.GunHurtCollider(__instance);
+                if (hc == null) return;
+
+                int before = hc.enemyDamage;
+                bool kill = hc.enemyKill;
+                if (before > 0)
+                {
+                    long v = (long)before * mult;
+                    hc.enemyDamage = v > int.MaxValue ? int.MaxValue : (int)v;
+                }
+                else if (kill)
+                {
+                    // Shotgun bullet with enemyKill: can't scale an instant-kill. Leave as is.
+                }
+                if (!loggedOnce)
+                {
+                    loggedOnce = true;
+                    Plugin.Log?.LogInfo("Shotgun bullet: enemyDamage " + before + " -> " + hc.enemyDamage +
+                                        " (x" + mult + "), enemyKill=" + kill);
+                }
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Shotgun boost failed: " + e.Message); }
+        }
+    }
+
+    // ---- Orb explosion off ----
+    // EnemyValuable.Start sets hasExplosion=true on moon level 4+. DestroyImpulse() then
+    // activates the explosion FX. Clearing the flag makes the dropped orb never explode.
+    [HarmonyPatch(typeof(EnemyValuable), "Start")]
+    internal static class PatchEnemyValuableStart
+    {
+        private static readonly AccessTools.FieldRef<EnemyValuable, bool> HasExplosion =
+            AccessTools.FieldRefAccess<EnemyValuable, bool>("hasExplosion");
+
+        private static void Postfix(EnemyValuable __instance)
+        {
+            if (!Plugin.NoOrbExplosion.Value) return;
+            try { HasExplosion(__instance) = false; }
+            catch (Exception e) { Plugin.Log?.LogWarning("Orb explosion patch failed: " + e.Message); }
+        }
+    }
+
+    // ---- Shop fallback ----
+    [HarmonyPatch(typeof(ShopManager), "Awake")]
+    internal static class PatchShopAwake
+    {
+        private static void Postfix(ShopManager __instance)
+        {
+            if (!Plugin.MoreShopItems.Value) return;
+            try
+            {
+                __instance.itemSpawnTargetAmount = Plugin.ShopItems.Value;
+                __instance.itemConsumablesAmount = Plugin.ShopConsumables.Value;
+                __instance.itemUpgradesAmount = Plugin.ShopUpgrades.Value;
+                __instance.itemHealthPacksAmount = Plugin.ShopHealthPacks.Value;
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Shop patch failed: " + e.Message); }
+        }
+    }
+
+    // ---- Enemy tracking for built-in bars ----
+    [HarmonyPatch(typeof(EnemyHealth), "Awake")]
+    internal static class PatchEnemyAwake
+    {
+        private static void Postfix(EnemyHealth __instance)
+        {
+            if (!Plugin.Enemies.Contains(__instance)) Plugin.Enemies.Add(__instance);
+        }
+    }
+
+    // ---- Drop a random item on death ----
+    [HarmonyPatch(typeof(EnemyHealth), "DeathRPC")]
+    internal static class PatchEnemyDeath
+    {
+        private static void Postfix(EnemyHealth __instance, PhotonMessageInfo _info)
+        {
+            if (!Plugin.DropAnyItem.Value) return;
+            int chance = Mathf.Clamp(Plugin.DropChance.Value, 0, 100);
+            if (chance <= 0) return;
+            try
+            {
+                if (!SemiFunc.MasterOnlyRPC(_info)) return;
+                if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
+
+                // One drop per monster, even when the monster has several EnemyHealth parts.
+                EnemyParent owner = __instance.GetComponentInParent<EnemyParent>();
+                int id = owner != null ? owner.GetInstanceID() : __instance.GetInstanceID();
+                if (!Plugin.DropDone.Add(id)) return;
+
+                if (UnityEngine.Random.Range(0, 100) >= chance) return;
+
+                Item item = PickRandomItem();
+                if (item == null)
+                {
+                    Plugin.Log?.LogWarning("Drop skipped: itemDictionary is empty.");
+                    return;
+                }
+                if (item.prefab == null)
+                {
+                    Plugin.Log?.LogWarning("Drop skipped: '" + item.itemName + "' has no prefab.");
+                    return;
+                }
+
+                Vector3 pos = __instance.transform.position + Vector3.up * 0.5f;
+                bool ok;
+                if (!GameManager.Multiplayer())
+                {
+                    UnityEngine.Object spawned = UnityEngine.Object.Instantiate(item.prefab.Prefab, pos, Quaternion.identity);
+                    ok = spawned != null;
+                }
+                else
+                {
+                    GameObject spawned = PhotonNetwork.InstantiateRoomObject(item.prefab.ResourcePath, pos, Quaternion.identity, 0);
+                    ok = spawned != null;
+                }
+
+                if (Plugin.Log != null)
+                    Plugin.Log.LogInfo("Drop from " + (owner != null ? owner.name : __instance.name) +
+                                       ": " + item.itemName + (ok ? " ok" : " FAILED (prefab not in Resources?)"));
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Item drop failed: " + e.Message); }
+        }
+
+        private static Item PickRandomItem()
+        {
+            StatsManager sm = StatsManager.instance;
+            if (sm == null || sm.itemDictionary == null) return null;
+            List<Item> pool = new List<Item>();
+            foreach (Item it in sm.itemDictionary.Values)
+            {
+                // Only real, enabled, physical shop items with a valid prefab path.
+                // Upgrades / disabled entries / non-physical items would spawn nothing or
+                // an invisible object through PhotonNetwork.InstantiateRoomObject.
+                if (it == null || it.disabled || !it.physicalItem) continue;
+                if (it.prefab == null || !it.prefab.IsValid()) continue;
+                if (string.IsNullOrEmpty(it.prefab.ResourcePath)) continue;
+                pool.Add(it);
+            }
+            if (pool.Count == 0) return null;
+            return pool[UnityEngine.Random.Range(0, pool.Count)];
+        }
+    }
+
+    // ---- Spawn guard: fix the chosen first spawn point ----
+    [HarmonyPatch(typeof(EnemyDirector), "FirstSpawnPointAdd")]
+    internal static class PatchFirstSpawn
+    {
+        private static void Postfix(EnemyParent _enemyParent)
+        {
+            if (!Plugin.SpawnGuard.Value && !Plugin.NoPlayerRoomSpawn.Value) return;
+            if (_enemyParent == null) return;
+            try
+            {
+                LevelPoint cur = Refs.FirstPoint(_enemyParent);
+                bool bad = cur == null;
+                if (!bad && Plugin.SpawnGuard.Value)
+                    bad = Vector3.Distance(cur.transform.position, Plugin.TruckPosition()) < Plugin.MinTruckDistance.Value;
+                if (!bad && Plugin.NoPlayerRoomSpawn.Value)
+                    bad = Plugin.InAnyPlayerRoom(cur);
+                if (!bad) return;
+
+                LevelPoint safe = Plugin.PickSafePoint();
+                if (safe != null) Refs.FirstPoint(_enemyParent) = safe;
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Spawn point fix failed: " + e.Message); }
+        }
+    }
+
+    // ---- Spawn guard: relocate monsters that spawn too close ----
+    [HarmonyPatch(typeof(EnemyParent), "SpawnRPC")]
+    internal static class PatchSpawnRpc
+    {
+        private static void Prefix(EnemyParent __instance, PhotonMessageInfo _info)
+        {
+            if (!Plugin.SpawnGuard.Value && !Plugin.NoPlayerRoomSpawn.Value) return;
+            try
+            {
+                if (!SemiFunc.MasterOnlyRPC(_info)) return;
+                if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
+
+                Vector3 pos = __instance.transform.position;
+                bool bad = Plugin.SpawnGuard.Value &&
+                           Vector3.Distance(pos, Plugin.TruckPosition()) < Plugin.MinTruckDistance.Value;
+                if (!bad && Plugin.NoPlayerRoomSpawn.Value)
+                    bad = Plugin.NearAnyPlayer(pos, 6f);
+                if (!bad) return;
+
+                LevelPoint safe = Plugin.PickSafePoint();
+                if (safe != null)
+                {
+                    // Move BEFORE Enemy.Spawn() runs so the navmesh agent starts on the right spot.
+                    __instance.transform.position = safe.transform.position;
+                    if (Plugin.Log != null)
+                        Plugin.Log.LogInfo("Spawn guard: moved " + __instance.name + " to a safe point.");
+                }
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Spawn relocate failed: " + e.Message); }
+        }
+    }
+
+    // ---- Cosmetic boxes ----
+    [HarmonyPatch(typeof(ValuableDirector), "Awake")]
+    internal static class PatchValuableDirectorAwake
+    {
+        private static void Postfix(ValuableDirector __instance)
+        {
+            if (!Plugin.MoreCosmeticBoxes.Value) return;
+            try
+            {
+                Plugin.CosmeticSpawned = 0;
+                Plugin.CosmeticPlanIndex = 0;
+                Plugin.DropDone.Clear();
+                BuildPlan();
+                __instance.cosmeticWorldObjectsSpawnCurve = FlatCurve();
+                if (__instance.cosmeticWorldObjectSetups != null)
+                {
+                    foreach (ValuableDirector.CosmeticWorldObjectSetup setup in __instance.cosmeticWorldObjectSetups)
+                        if (setup != null) setup.chanceCurve = FlatCurve();
+                }
+                if (Plugin.Log != null) Plugin.Log.LogInfo("Cosmetic box spawn curve forced to 100%.");
+                Watchdog.Mark("level generation starting (ValuableDirector.awake done)");
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Cosmetic curve patch failed: " + e.Message); }
+        }
+
+        internal static AnimationCurve FlatCurve()
+        {
+            return new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 1f));
+        }
+
+        // One box of every rarity first (Common / Uncommon / Rare / UltraRare),
+        // then the remaining slots at random, then shuffle the whole list.
+        private static void BuildPlan()
+        {
+            Plugin.CosmeticPlan.Clear();
+            int total = Mathf.Clamp(Plugin.CosmeticBoxMultiplier.Value, 1, 20);
+
+            for (int i = 0; i < 4 && Plugin.CosmeticPlan.Count < total; i++)
+                Plugin.CosmeticPlan.Add((SemiFunc.Rarity)i);
+
+            while (Plugin.CosmeticPlan.Count < total)
+                Plugin.CosmeticPlan.Add((SemiFunc.Rarity)UnityEngine.Random.Range(0, 4));
+
+            for (int i = Plugin.CosmeticPlan.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                SemiFunc.Rarity tmp = Plugin.CosmeticPlan[i];
+                Plugin.CosmeticPlan[i] = Plugin.CosmeticPlan[j];
+                Plugin.CosmeticPlan[j] = tmp;
+            }
+
+            if (Plugin.Log != null)
+                Plugin.Log.LogInfo("Cosmetic plan for this level: " + string.Join(", ",
+                    Plugin.CosmeticPlan.ConvertAll(r => r.ToString()).ToArray()));
+        }
+    }
+
+    // Vanilla caps how many boxes you may EXTRACT: ExtractRPC refuses while
+    // (already extracted) > CosmeticWorldObjectLevelLoopsClampedGet(). On level 1 that
+    // value is 0, so vanilla lets you extract exactly ONE box - the rest would be dead
+    // weight. Raising this same value also makes the vanilla spawn loop run more times,
+    // so boxes are spawned by the game itself instead of being duplicated by us.
+    [HarmonyPatch(typeof(ValuableDirector), "CosmeticWorldObjectLevelLoopsClampedGet")]
+    internal static class PatchCosmeticLoops
+    {
+        private static void Postfix(ref int __result)
+        {
+            if (!Plugin.MoreCosmeticBoxes.Value) return;
+            // Headroom: the spawn loop needs spare iterations because a rarity can run out
+            // of free volumes. The real number of boxes is capped in PatchCosmeticSpawn.
+            int want = Mathf.Max(1, Plugin.CosmeticBoxMultiplier.Value) + 4;
+            if (__result < want) __result = want;
+        }
+    }
+
+    [HarmonyPatch(typeof(ValuableDirector), "SpawnCosmeticWorldObject")]
+    internal static class PatchCosmeticSpawn
+    {
+        private static bool Prefix(ValuableDirector __instance, ref SemiFunc.Rarity _cosmeticRarity,
+                                   int[] _volumeIndex, List<ValuableVolume>[] _volumes)
+        {
+            if (!Plugin.MoreCosmeticBoxes.Value) return true;
+
+            int target = Mathf.Max(1, Plugin.CosmeticBoxMultiplier.Value);
+            if (Plugin.CosmeticSpawned >= target) return false;
+
+            try
+            {
+                List<ValuableDirector.CosmeticWorldObjectSetup> setups = __instance.cosmeticWorldObjectSetups;
+                if (setups == null || setups.Count == 0) return true;
+
+                int pick = -1;
+
+                // Preferred: the rarity the plan wants next.
+                if (Plugin.CosmeticPlanIndex < Plugin.CosmeticPlan.Count)
+                {
+                    int wanted = (int)Plugin.CosmeticPlan[Plugin.CosmeticPlanIndex];
+                    if (HasFreeVolume(setups, _volumeIndex, _volumes, wanted))
+                    {
+                        pick = wanted;
+                        Plugin.CosmeticPlanIndex++;
+                    }
+                }
+
+                // That rarity has no free volume left - take any rarity that still has one.
+                if (pick < 0)
+                {
+                    for (int i = 0; i < setups.Count; i++)
+                    {
+                        if (HasFreeVolume(setups, _volumeIndex, _volumes, i)) { pick = i; break; }
+                    }
+                }
+
+                if (pick < 0) return false;
+
+                _cosmeticRarity = (SemiFunc.Rarity)pick;
+                Plugin.CosmeticSpawned++;
+                Watchdog.Mark("cosmetic box " + Plugin.CosmeticSpawned + "/" + target + " (" + _cosmeticRarity + ")");
+                if (Plugin.Log != null)
+                    Plugin.Log.LogInfo("Cosmetic box " + Plugin.CosmeticSpawned + "/" + target +
+                                       " spawned: " + _cosmeticRarity);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogWarning("Cosmetic spawn plan failed: " + e.Message);
+                return true;
+            }
+        }
+
+        private static bool HasFreeVolume(List<ValuableDirector.CosmeticWorldObjectSetup> setups,
+                                          int[] idx, List<ValuableVolume>[] vols, int rarity)
+        {
+            if (setups == null || rarity < 0 || rarity >= setups.Count) return false;
+            ValuableDirector.CosmeticWorldObjectSetup setup = setups[rarity];
+            if (setup == null) return false;
+            int v = (int)setup.volume;
+            if (idx == null || vols == null || v < 0 || v >= vols.Length || v >= idx.Length) return false;
+            if (vols[v] == null) return false;
+            return idx[v] < vols[v].Count;
+        }
+    }
+
+    // ---- Level generation probes (diagnostics only, no behaviour change) ----
+    // These three marks bracket the phases of level generation so that, if the game
+    // blocks its main thread, the watchdog log names the phase that never finished.
+    [HarmonyPatch(typeof(LevelGenerator), "PrefabsPrepare")]
+    internal static class ProbePrefabsPrepare
+    {
+        private static void Prefix()
+        {
+            Watchdog.Mark("loading prefabs for the level (PrefabsPrepare)");
+        }
+    }
+
+    [HarmonyPatch(typeof(ValuableDirector), "VolumesAndSwitchSetup")]
+    internal static class ProbeVolumesDone
+    {
+        private static void Prefix()
+        {
+            Watchdog.Mark("valuables finished, switching volumes on");
+        }
+    }
+
+    // ---- Token multiplier ----
+    [HarmonyPatch(typeof(MetaManager), "CosmeticTokenAdd")]
+    internal static class PatchTokenAdd
+    {
+        private static readonly AccessTools.FieldRef<MetaManager, List<int>> Tokens =
+            AccessTools.FieldRefAccess<MetaManager, List<int>>("cosmeticTokens");
+
+        private static void Prefix(MetaManager __instance, SemiFunc.Rarity _rarity)
+        {
+            int mult = Plugin.CosmeticTokenMultiplier.Value;
+            if (mult <= 1) return;
+            try
+            {
+                List<int> list = Tokens(__instance);
+                if (list == null) return;
+                for (int i = 1; i < mult; i++) list.Add((int)_rarity);
+                CosmeticTokenUI ui = CosmeticTokenUI.instance;
+                if (ui != null) ui.Setup();
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("Token multiplier failed: " + e.Message); }
+        }
+    }
+
+    // ---- Guard: nobody may replay a level update on the HOST ------------
+    // RunManager.UpdateLevel() is the body of the UpdateLevelRPC handler, i.e. it is
+    // meant to run on CLIENTS. It ends with SemiFunc.OnSceneSwitch(), which actually
+    // switches the scene. SessionKit's late-join sync calls it locally on the host,
+    // which is why the whole room used to drop to "Leave to Main Menu".
+    // Vanilla already syncs the level to newcomers through a BUFFERED rpc
+    // (RunManager line 404: RpcTarget.OthersBuffered), so blocking the host-side call
+    // loses nothing.
+    [HarmonyPatch(typeof(RunManager), "UpdateLevel")]
+    internal static class PatchUpdateLevelGuard
+    {
+        private static bool Prefix(string _levelName)
+        {
+            try
+            {
+                if (PhotonNetwork.IsMasterClient && SemiFunc.IsMultiplayer())
+                {
+                    Plugin.Log?.LogWarning("Blocked UpdateLevel('" + _levelName +
+                        "') on the host - this call is client-only and would switch the whole room's scene.");
+                    return false;
+                }
+            }
+            catch { }
+            return true;
+        }
+    }
+
+    // Prints the exact Photon refusal code on the CLIENT side, so "I can't join"
+    // becomes a number we can act on instead of a guess.
+    [HarmonyPatch(typeof(NetworkConnect), "OnJoinRoomFailed")]
+    internal static class PatchJoinFailedLog
+    {
+        private static void Prefix(short returnCode, string _cause)
+        {
+            Plugin.Log?.LogError("JOIN FAILED. photon code=" + returnCode + "  cause='" + _cause + "'");
+        }
+    }
+
+    // ---- Network watcher -------------------------------------------------
+    // Publishes the mod-set fingerprint into the Photon room so a client can tell
+    // instantly whether its install matches the host, and logs the exact reason when
+    // a player is kicked instead of leaving us guessing.
+    public class NetWatch : MonoBehaviourPunCallbacks
+    {
+        private const string Key = "repoqol_fp";
+        private float _nextBuffSync;
+        private float _nextRoomLog;
+        private bool? _lastOpen;
+
+        // If the Photon room is closed, a Steam invite opens Steam but the join is
+        // refused before it ever reaches us - which looks exactly like "invite did nothing".
+        private void Update()
+        {
+            if (Plugin.ShareUpgrades != null && Plugin.ShareUpgrades.Value &&
+                Time.unscaledTime >= _nextBuffSync)
+            {
+                _nextBuffSync = Time.unscaledTime + 2f;
+                Plugin.SyncTeamUpgrades();
+            }
+
+            // Safety net: something else may close the room again (a scene reload, the
+            // result screen, another mod). One cheap check per second, only the host acts.
+
+            if (Time.unscaledTime < _nextRoomLog) return;
+            _nextRoomLog = Time.unscaledTime + 5f;
+            try
+            {
+                if (!PhotonNetwork.InRoom || PhotonNetwork.CurrentRoom == null) return;
+                bool open = PhotonNetwork.CurrentRoom.IsOpen;
+                if (_lastOpen != null && _lastOpen == open) return;
+                _lastOpen = open;
+                Plugin.Log?.LogInfo("Room state: open=" + open +
+                                    " visible=" + PhotonNetwork.CurrentRoom.IsVisible +
+                                    " players=" + PhotonNetwork.CurrentRoom.PlayerCount +
+                                    "/" + PhotonNetwork.CurrentRoom.MaxPlayers +
+                                    " region=" + PhotonNetwork.CloudRegion);
+            }
+            catch { }
+        }
+
+        public override void OnJoinedRoom()
+        {
+            try
+            {
+                Plugin.Log?.LogInfo("Joined room. My fingerprint: " + Plugin.Fingerprint);
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
+                    props[Key] = Plugin.Fingerprint;
+                    PhotonNetwork.CurrentRoom.SetCustomProperties(props);
+                    Plugin.Log?.LogInfo("Published fingerprint to the room.");
+                }
+                else
+                {
+                    Check();
+                }
+            }
+            catch (Exception e) { Plugin.Log?.LogWarning("NetWatch join failed: " + e.Message); }
+        }
+
+        public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable changed)
+        {
+            if (!PhotonNetwork.IsMasterClient) Check();
+        }
+
+        public override void OnPlayerEnteredRoom(Player newPlayer)
+        {
+            Plugin.Log?.LogInfo("Player entered: " + newPlayer.NickName +
+                                " (now " + PhotonNetwork.CurrentRoom.PlayerCount + " players)");
+        }
+
+        public override void OnPlayerLeftRoom(Player other)
+        {
+            Plugin.Log?.LogWarning("Player LEFT: " + other.NickName + "  inactive=" + other.IsInactive);
+        }
+
+        public override void OnDisconnected(DisconnectCause cause)
+        {
+            if (cause == DisconnectCause.DisconnectByClientLogic || cause == DisconnectCause.ApplicationQuit)
+                Plugin.Log?.LogInfo("Disconnected (" + cause + ")");
+            else
+                Plugin.Log?.LogError("DISCONNECTED. Photon cause = " + cause);
+        }
+
+        private static void Check()
+        {
+            try
+            {
+                ExitGames.Client.Photon.Hashtable props = PhotonNetwork.CurrentRoom.CustomProperties;
+                if (props == null || !props.ContainsKey(Key)) return;
+                string host = props[Key] as string;
+                if (string.IsNullOrEmpty(host)) return;
+
+                if (!string.Equals(host, Plugin.Fingerprint, StringComparison.OrdinalIgnoreCase))
+                {
+                    Plugin.MismatchWarning = "MOD KHONG KHOP!  host=" + host + "   ban=" + Plugin.Fingerprint;
+                    Plugin.Log?.LogError("FINGERPRINT MISMATCH -> host=" + host +
+                                         " mine=" + Plugin.Fingerprint + " (" + Plugin.PluginCount + " plugins)");
+                }
+                else
+                {
+                    Plugin.MismatchWarning = null;
+                    Plugin.Log?.LogInfo("Fingerprint matches the host (" + host + ").");
+                }
+            }
+            catch { }
+        }
+    }
+
+    // ---- Watchdog ------------------------------------------------------
+    // The game can block its main thread for a long time while a level is generated
+    // (heavy modpacks + modded maps). Windows then shows "REPO.exe is not responding".
+    // This thread notices that no frame happened for a while and writes down the last
+    // step RepoQoL reached, so a freeze can be traced to one exact line instead of guessed.
+    internal static class Watchdog
+    {
+        private static volatile string _marker = "plugin.awake";
+        private static int _frame;
+        private static bool _started;
+        private static string _path;
+
+        internal static void Mark(string marker) { _marker = marker; }
+        internal static void Tick() { _frame++; }
+
+        internal static void Start()
+        {
+            if (_started) return;
+            _started = true;
+            try
+            {
+                _path = Path.Combine(Paths.BepInExRootPath, "RepoQoL_watchdog.log");
+                File.WriteAllText(_path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") +
+                    "  watchdog started (game " + Application.version + ")\n");
+            }
+            catch { _path = null; }
+
+            try
+            {
+                Thread t = new Thread(Loop) { IsBackground = true, Name = "RepoQoL-Watchdog" };
+                t.Start();
+            }
+            catch { }
+        }
+
+        private static void Loop()
+        {
+            int last = -1;
+            int stuck = 0;
+            while (true)
+            {
+                try
+                {
+                    Thread.Sleep(500);
+                    int f = _frame;
+                    if (f == last) stuck++;
+                    else { last = f; stuck = 0; }
+
+                    // 12 * 500 ms = 6 seconds with no rendered frame -> the main thread is blocked
+                    if (stuck == 12)
+                    {
+                        Write("FROZEN for 6s. Last step: " + _marker);
+                        stuck = 0;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private static void Write(string text)
+        {
+            if (_path == null) return;
+            try { File.AppendAllText(_path, DateTime.Now.ToString("HH:mm:ss") + "  " + text + "\n"); }
+            catch { }
+        }
+    }
+}

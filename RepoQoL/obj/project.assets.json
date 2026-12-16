@@ -1,0 +1,71 @@
+{
+  "version": 3,
+  "targets": {
+    ".NETStandard,Version=v2.1": {}
+  },
+  "libraries": {},
+  "projectFileDependencyGroups": {
+    ".NETStandard,Version=v2.1": []
+  },
+  "packageFolders": {
+    "C:\\Users\\MEGEN\\.nuget\\packages\\": {}
+  },
+  "project": {
+    "version": "3.0.0",
+    "restore": {
+      "projectUniqueName": "C:\\Users\\MEGEN\\WorkBuddy AI\\2026-12-09-19-55-35\\repo\\RepoQoL\\RepoQoL.csproj",
+      "projectName": "RepoQoL",
+      "projectPath": "C:\\Users\\MEGEN\\WorkBuddy AI\\2026-12-09-19-55-35\\repo\\RepoQoL\\RepoQoL.csproj",
+      "packagesPath": "C:\\Users\\MEGEN\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\MEGEN\\WorkBuddy AI\\2026-12-09-19-55-35\\repo\\RepoQoL\\obj\\",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "C:\\Users\\MEGEN\\AppData\\Roaming\\NuGet\\NuGet.Config"
+      ],
+      "originalTargetFrameworks": [
+        "netstandard2.1"
+      ],
+      "sources": {
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "netstandard2.1": {
+          "targetAlias": "netstandard2.1",
+          "projectReferences": {}
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      }
+    },
+    "frameworks": {
+      "netstandard2.1": {
+        "targetAlias": "netstandard2.1",
+        "imports": [
+          "net461",
+          "net462",
+          "net47",
+          "net471",
+          "net472",
+          "net48",
+          "net481"
+        ],
+        "assetTargetFallback": true,
+        "warn": true,
+        "frameworkReferences": {
+          "NETStandard.Library": {
+            "privateAssets": "all"
+          }
+        },
+        "runtimeIdentifierGraphPath": "C:\\Users\\MEGEN\\.workbuddy-ai\\tools\\dotnet\\sdk\\8.0.404\\RuntimeIdentifierGraph.json"
+      }
+    }
+  }
+}

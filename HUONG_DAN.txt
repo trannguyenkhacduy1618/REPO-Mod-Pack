@@ -1,0 +1,76 @@
+============================================================
+ R.E.P.O. - BO MOD DAY DU  (ban 16/12/2026 - v4)
+============================================================
+
+CACH CAI (3 buoc):
+  1. TAT GAME va TAT STEAM (Steam phai tat han o khay he thong).
+  2. Vao thu muc game:  Steam > REPO > chuot phai > Quan ly > Duyet file cuc bo
+     Xoa 4 thu nay neu co:  BepInEx   winhttp.dll   doorstop_config.ini   .doorstop_version
+     (Xoa sach BepInEx de khong con mod cu -> khong bi lech fingerprint.)
+  3. Giai nen file zip NAY THANG VAO thu muc game (co REPO.exe).
+     Chon "Extract here", khong tao thu muc con.
+
+  Xong. Mo game la chay. Mod KHONG tu bat game.
+
+------------------------------------------------------------
+CO GI TRONG DAY (10 mod)
+------------------------------------------------------------
+  RepoQoL 3.0.1          (mod rieng)
+                         - quai chet roi 1 vat pham 100%
+                         - CHI shotgun x2 sat thuong, vu khi khac goc
+                         - orb khong phat no
+                         - sung/tool khong ton pin, bat tu vo han, stamina vo han
+                         - chong quai spawn gan xe / trong phong nguoi choi
+                         - 8 hop my pham moi man
+                         - thanh mau quai (built-in)
+                         - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
+                         - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
+                           (hinh thoi: trang=Common, xanh la=Uncommon,
+                            xanh duong=Rare, hong tim=UltraRare)
+                         - ca doi dung chung buff/nang cap voi host (host tu dong chia)
+                         - KHONG con chu goc trai man hinh (da tat nut REPO QoL,
+                           bang TEAM, HUD LateJoin, legend cua map)
+                         - F6 mo menu RepoQoL (cua so nam ben phai, khong che map)
+  AlwaysMap 1.5.2        mini-map goc TREN TRAI, do net cao (512px, size 400):
+                         quai, DO/LOOT, xe day, dong doi, ten + gia tung mon.
+                         F4 an/hien, F5 di chuyen/chinh, M ban do lon
+                         (ban do lon cung co cosmic box + teleport)
+  LateJoinSimple 1.0.6   vao giua van (chi chu phong can); F1 mo cai dat, O mo/dong phong
+  MorePlayersSimple      gioi han nguoi choi (di kem LateJoinSimple)
+  MoreUIPanel            thu vien giao dien (di kem LateJoinSimple)
+  NoOrbLimit 1.1.0       quai chet luon roi orb, khong gioi han
+  MoreShopItems 4.3.2    shop nhieu do + them ke
+  REPOInfoKit 0.1.0      nang cap khoi dau cap 1 + hien tien
+  InfiniteAmmo 1.2.0     sung khong ton dan
+  NoItemSpawnLimit       bat buoc cho MoreShopItems (do mua duoc xep vao xe)
+
+------------------------------------------------------------
+PHIM TAT
+------------------------------------------------------------
+  F1  menu LateJoinSimple        F2  sua giao dien (MoreUIPanel)
+  F4  an/hien mini-map           F5  di chuyen/chinh mini-map
+  M   ban do lon (bam vao do de teleport)
+  F6  menu RepoQoL (cosmetic map marker, chia buff doi, ...)
+  B   mute am thanh (phim goc cua game)
+  O   (chi chu phong) mo/dong phong cho nguoi vao giua van
+  Giu Alt trai = hien chuot de bam nut
+
+------------------------------------------------------------
+NEU BI KICK / KHONG VAO DUOC
+------------------------------------------------------------
+  Mo file:  BepInEx\LogOutput.log
+  Tim dong: Content fingerprint: XXXXXXXXXXXX
+  Chu phong va nguoi choi phai GIONG NHAU.
+  Ban v4 nay co fingerprint: 4401FC5942A1
+  Khac nhau = 2 ben cai khac bo mod -> xoa sach BepInEx roi giai nen lai zip nay.
+
+------------------------------------------------------------
+MUON TAT MOD / CHINH MINI-MAP
+------------------------------------------------------------
+  Xoa thu muc tuong ung trong BepInEx\plugins
+  (vi du xoa RepoQoL la mat drop 100% / shotgun x2).
+  Vi tri mini-map: BepInEx\config\com.yanyan.repo.alwaysmap.cfg
+    Vertical position = 0.02  (tren cung; doi 0.97 neu muon goc duoi trai)
+    Horizontal position = 0.01
+    Map size = 400, Map render resolution = 512
+============================================================

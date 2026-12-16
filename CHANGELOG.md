@@ -1,0 +1,29 @@
+# Changelog
+
+## v4 - 16/12/2026
+
+### RepoQoL 3.0.1 (kiểm tra chồng chéo trước khi phát hành)
+- Bỏ toàn bộ chữ ở góc trái màn hình: nút `REPO QoL`, bảng `TEAM`, legend AlwaysMap, HUD LateJoinSimple.
+- Menu RepoQoL mở bằng `F6` (hoạt động cả khi ẩn nút), cửa sổ chuyển sang bên phải, không che minimap.
+- Thêm marker **cosmic box trên minimap và bản đồ lớn** của AlwaysMap (hình thoi theo độ hiếm, có nhãn trên bản đồ lớn).
+- Marker cosmetic trên màn hình chỉ vẽ khi hộp ở trong tầm nhìn, không còn dán chữ ra mép màn hình.
+- Sửa log ngắt kết nối bình thường không còn ghi mức Error.
+- Sửa giá trị shotgun về x2 đúng yêu cầu (config cũ đang để x4).
+
+### Config / tối ưu
+- AlwaysMap: minimap góc trên trái (`Horizontal 0.01`, `Vertical 0.02`), render `512px`, size `400`, refresh `10`, tắt legend/hints, bật đầy đủ marker tài nguyên.
+- LateJoinSimple: tắt HUD góc trái (`ShowHud=false`), tắt âm thanh/update check/boombox.
+- RepoQoL: tắt fallback shop built-in (dùng MoreShopItems), tắt nút menu + bảng TEAM mặc định.
+- NoItemSpawnLimit: giảm log xuống mức Warning.
+- Kiểm tra lại: 10 plugin khớp fingerprint `4401FC5942A1`, shop + late join + vô hạn đạn + buff đội + cosmic box hoạt động đúng cấu hình.
+
+### Công cụ
+- Thêm repo GitHub-ready: source RepoQoL, configs, script đóng gói, publish và update từ GitHub Releases.
+- Không có cơ chế tự động bật game.
+
+### Rà soát chồng chéo (16/12/2026)
+- Tắt patch súng built-in của RepoQoL (`Infinite ammo (guns)=false`) để không trùng InfiniteAmmo 1.2.0 (mod ngoài lo súng); RepoQoL vẫn lo pin tool/orb + stamina.
+- REPOInfoKit: tắt `GunBatteryEnabled` (trùng InfiniteAmmo/RepoQoL) và `DamageBoost.ShopItem=false` (tránh đổi tên gói nâng cấp khi DamageBoost đang tắt).
+- Drop vật phẩm của RepoQoL chỉ chọn item thật (`physicalItem`, không disabled, prefab hợp lệ, có ResourcePath) để không rơi item vô hình/không spawn được.
+- Đã đối chiếu: MoreShopItems + NoItemSpawnLimit đúng cặp; NoOrbLimit (drop orb) + RepoQoL orb battery bổ trợ; cosmetic boxes spawn sau valuables nên không chiếm chỗ đồ; không còn mod trùng (EnemyDrops/MonsterHealthBars/SessionKit đã tắt).
+- Fingerprint giữ nguyên: 4401FC5942A1.
