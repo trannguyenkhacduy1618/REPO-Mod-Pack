@@ -18,7 +18,7 @@ Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự
 | **NoOrbLimit 1.1.0** | Quái chết luôn rơi orb, không giới hạn |
 | **MoreShopItems 4.3.2** | Shop nhiều đồ + thêm kệ |
 | **NoItemSpawnLimit** | Bắt buộc cho MoreShopItems (đồ mua xếp được vào xe) |
-| **REPOInfoKit 0.1.0** | Nâng cấp khởi đầu cấp 1 + hiện tiền |
+| **REPOInfoKit 0.1.0** | Nâng cấp khởi đầu cấp 1 + hiện tiền + **thanh máu quái bên phải** (TopRight, gọn: tên + thanh máu) |
 | **InfiniteAmmo 1.2.0** | Súng không tốn đạn |
 
 ## Cài đặt (bạn bè)
