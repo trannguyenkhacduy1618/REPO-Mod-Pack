@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.2.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.3.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -129,10 +129,10 @@ namespace RepoQoL
 
             MoreCosmeticBoxes = Config.Bind("6. Cosmetics", "More cosmetic boxes (host)", true,
                 "Spawn cosmetic token boxes (trade for skin pieces) on every level. Host / singleplayer only.");
-            CosmeticBoxMultiplier = Config.Bind("6. Cosmetics", "Boxes per level", 12,
+            CosmeticBoxMultiplier = Config.Bind("6. Cosmetics", "Boxes per level", 20,
                 "Target number of cosmetic boxes spawned per level (1-20). Plan guarantees at least 4 UltraRare.");
-            CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 3,
-                "Multiply tokens received from each extracted box at the result screen (3 = triple). Client-side.");
+            CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 5,
+                "Multiply tokens received from each extracted box at the result screen (5 = x5). Client-side.");
             ShowCosmeticMarkers = Config.Bind("6. Cosmetics", "Show cosmetic box markers", true,
                 "Draw a colored marker + distance on screen for cosmetic boxes that are in front of you.");
             ShowCosmeticMapMarkers = Config.Bind("6. Cosmetics", "Show cosmetic boxes on map", true,
@@ -154,7 +154,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.2.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.3.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -797,7 +797,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.2.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.3.0");
         }
 
         private void DrawWindow(int id)
