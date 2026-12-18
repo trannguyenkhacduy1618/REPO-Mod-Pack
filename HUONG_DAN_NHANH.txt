@@ -18,7 +18,7 @@ KIEM TRA NHANH:
 
 CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
-  - Minimap goc tren trai net cao; hien cosmic box tren minimap + ban do lon (M).
+  - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
   - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
   - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
