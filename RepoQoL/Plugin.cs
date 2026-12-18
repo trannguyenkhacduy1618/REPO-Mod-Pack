@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.6.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.7.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -89,6 +89,7 @@ namespace RepoQoL
         internal static string Fingerprint = "?";
         internal static int PluginCount;
         internal static string MismatchWarning;
+        internal static int HostTokenMultiplier;
         private static GUIStyle warnStyle;
 
         private void Awake()
@@ -160,7 +161,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.6.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.7.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -890,7 +891,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.6.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.7.0");
         }
 
         private void DrawWindow(int id)
@@ -1507,8 +1508,8 @@ namespace RepoQoL
                     return;
                 }
 
-                // Drop visibly on the floor next to the corpse (flying/ceiling enemies used to
-                // drop inside the ceiling or inside their own model, so players never saw it).
+                // Drop visibly on the walkable floor below the corpse. Flying / ceiling enemies
+                // used to drop at ceiling height or inside their own model, so nobody saw it.
                 Vector3 basePos = __instance.transform.position;
                 if (owner != null)
                 {
@@ -1518,15 +1519,7 @@ namespace RepoQoL
                 Vector3 dir = new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f));
                 if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
                 dir.Normalize();
-
-                Vector3 pos = basePos + Vector3.up * 0.8f;
-                RaycastHit hit;
-                int mask = LayerMask.GetMask("Default");
-                if (Physics.Raycast(basePos + Vector3.up * 1.2f, Vector3.down, out hit, 40f, mask, QueryTriggerInteraction.Ignore))
-                    pos = hit.point + Vector3.up * 0.75f;
-                pos += dir * 0.55f;
-                if (Physics.CheckSphere(pos, 0.22f, mask, QueryTriggerInteraction.Ignore))
-                    pos = basePos + Vector3.up * 1.4f;
+                Vector3 pos = FindDropPosition(basePos, dir);
 
                 GameObject spawnedGo = null;
                 if (!GameManager.Multiplayer())
@@ -1553,7 +1546,10 @@ namespace RepoQoL
                         if (rb != null)
                         {
                             rb.position = pos;
-                            rb.AddForce((Vector3.up * 2.2f + dir * 1.1f) * rb.mass, ForceMode.Impulse);
+                            rb.linearVelocity = Vector3.zero;
+                            rb.angularVelocity = Vector3.zero;
+                            // Gentle hop only - no horizontal launch that could throw it into a wall/pit.
+                            rb.AddForce(Vector3.up * (0.5f * rb.mass), ForceMode.Impulse);
                         }
                     }
                     catch { }
@@ -1564,6 +1560,70 @@ namespace RepoQoL
                                        ": " + item.itemName + (ok ? " ok at " + pos.ToString("F1") : " FAILED (prefab not in Resources?)"));
             }
             catch (Exception e) { Plugin.Log?.LogWarning("Item drop failed: " + e.Message); }
+        }
+
+        private static Vector3 FindDropPosition(Vector3 basePos, Vector3 dir)
+        {
+            int mask = LayerMask.GetMask("Default");
+            bool found = false;
+            float bestY = float.NegativeInfinity;
+            Vector3 best = basePos;
+            try
+            {
+                // Cast from just above the corpse downward. Reject surfaces above the corpse
+                // (ceiling/roof) and pick the highest walkable floor below it.
+                RaycastHit[] hits = Physics.RaycastAll(basePos + Vector3.up * 0.9f, Vector3.down, 60f, mask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    RaycastHit h = hits[i];
+                    if (h.normal.y < 0.55f) continue;
+                    if (h.point.y > basePos.y + 0.15f) continue;
+                    if (!found || h.point.y > bestY) { found = true; bestY = h.point.y; best = h.point; }
+                }
+            }
+            catch { }
+
+            if (found)
+            {
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector3 d = Quaternion.Euler(0f, k * 90f, 0f) * dir;
+                    Vector3 cand = best + Vector3.up * 0.65f + d * 0.45f;
+                    if (!Physics.CheckSphere(cand, 0.3f, mask, QueryTriggerInteraction.Ignore)) return cand;
+                }
+                Vector3 c0 = best + Vector3.up * 0.75f;
+                if (!Physics.CheckSphere(c0, 0.3f, mask, QueryTriggerInteraction.Ignore)) return c0;
+            }
+
+            // Fallback: nearest non-truck LevelPoint (walkable floor placed by level generator).
+            try
+            {
+                List<LevelPoint> points = SemiFunc.LevelPointsGetAll();
+                LevelPoint bestP = null;
+                float bestD = float.MaxValue;
+                if (points != null)
+                {
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        LevelPoint p = points[i];
+                        if (p == null || p.Truck) continue;
+                        float d = (p.transform.position - basePos).sqrMagnitude;
+                        if (d < bestD) { bestD = d; bestP = p; }
+                    }
+                }
+                if (bestP != null)
+                {
+                    Vector3 pp = bestP.transform.position;
+                    RaycastHit h2;
+                    if (Physics.Raycast(pp + Vector3.up * 1.5f, Vector3.down, out h2, 20f, mask, QueryTriggerInteraction.Ignore))
+                        pp = h2.point;
+                    Vector3 cand = pp + Vector3.up * 0.65f + dir * 0.35f;
+                    if (!Physics.CheckSphere(cand, 0.3f, mask, QueryTriggerInteraction.Ignore)) return cand;
+                    return pp + Vector3.up * 0.65f;
+                }
+            }
+            catch { }
+            return basePos + Vector3.up * 0.65f + dir * 0.4f;
         }
 
         private static Item PickRandomItem()
@@ -1844,6 +1904,9 @@ namespace RepoQoL
         private static void Prefix(MetaManager __instance, SemiFunc.Rarity _rarity)
         {
             int mult = Plugin.CosmeticTokenMultiplier.Value;
+            // Host's setting wins for everyone who has RepoQoL installed.
+            if (SemiFunc.IsMultiplayer() && !PhotonNetwork.IsMasterClient && Plugin.HostTokenMultiplier > 0)
+                mult = Plugin.HostTokenMultiplier;
             if (mult <= 1) return;
             try
             {
@@ -1902,8 +1965,10 @@ namespace RepoQoL
     public class NetWatch : MonoBehaviourPunCallbacks
     {
         private const string Key = "repoqol_fp";
+        private const string TokenKey = "repoqol_tok";
         private float _nextBuffSync;
         private float _nextRoomLog;
+        private float _nextTokenPublish;
         private bool? _lastOpen;
 
         // If the Photon room is closed, a Steam invite opens Steam but the join is
@@ -1919,6 +1984,31 @@ namespace RepoQoL
 
             // Safety net: something else may close the room again (a scene reload, the
             // result screen, another mod). One cheap check per second, only the host acts.
+
+            // Host publishes its token multiplier into the room so every modded client
+            // receives the same multiplied tokens as the host set (e.g. x20).
+            if (PhotonNetwork.InRoom && PhotonNetwork.IsMasterClient && Time.unscaledTime >= _nextTokenPublish)
+            {
+                _nextTokenPublish = Time.unscaledTime + 1f;
+                try
+                {
+                    int want = Mathf.Clamp(Plugin.CosmeticTokenMultiplier.Value, 1, 50);
+                    ExitGames.Client.Photon.Hashtable cp = PhotonNetwork.CurrentRoom.CustomProperties;
+                    int cur = 0;
+                    if (cp != null && cp.ContainsKey(TokenKey))
+                    {
+                        string s = cp[TokenKey] as string;
+                        if (!string.IsNullOrEmpty(s)) int.TryParse(s, out cur);
+                    }
+                    if (cur != want)
+                    {
+                        ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
+                        props[TokenKey] = want.ToString();
+                        PhotonNetwork.CurrentRoom.SetCustomProperties(props);
+                    }
+                }
+                catch { }
+            }
 
             if (Time.unscaledTime < _nextRoomLog) return;
             _nextRoomLog = Time.unscaledTime + 5f;
@@ -1946,8 +2036,9 @@ namespace RepoQoL
                 {
                     ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
                     props[Key] = Plugin.Fingerprint;
+                    props[TokenKey] = Mathf.Clamp(Plugin.CosmeticTokenMultiplier.Value, 1, 50).ToString();
                     PhotonNetwork.CurrentRoom.SetCustomProperties(props);
-                    Plugin.Log?.LogInfo("Published fingerprint to the room.");
+                    Plugin.Log?.LogInfo("Published fingerprint and token x" + Plugin.CosmeticTokenMultiplier.Value + " to the room.");
                 }
                 else
                 {
@@ -1986,7 +2077,19 @@ namespace RepoQoL
             try
             {
                 ExitGames.Client.Photon.Hashtable props = PhotonNetwork.CurrentRoom.CustomProperties;
-                if (props == null || !props.ContainsKey(Key)) return;
+                if (props == null) return;
+                if (props.ContainsKey(TokenKey))
+                {
+                    string ts = props[TokenKey] as string;
+                    int tv = 0;
+                    if (!string.IsNullOrEmpty(ts) && int.TryParse(ts, out tv) && tv >= 1 && tv <= 50)
+                    {
+                        if (Plugin.HostTokenMultiplier != tv)
+                            Plugin.Log?.LogInfo("Host token multiplier = x" + tv);
+                        Plugin.HostTokenMultiplier = tv;
+                    }
+                }
+                if (!props.ContainsKey(Key)) return;
                 string host = props[Key] as string;
                 if (string.IsNullOrEmpty(host)) return;
 
