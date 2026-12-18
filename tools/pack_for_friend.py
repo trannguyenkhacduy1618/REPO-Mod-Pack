@@ -45,7 +45,8 @@ KIEM TRA NHANH:
   - Ca 2 ben phai giong nhau; khac thi cai lai zip moi nhat.
 
 CO GI MOI:
-  - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
+  - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, token nhan theo setting cua host (ai co mod cung nhan).
+  - Quai chet roi vat pham 100%, vat pham roi tren san (ca quai bay/tren tran).
   - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
   - Thanh mau quai ben phai; shotgun x2; vo han dan/pin (host bat -> MOI nguoi trong phong deu duoc, ke ca khong cai mod); drop 100%; orb khong no.
   - F6 mo menu RepoQoL; F7 bat/tat bang quai ben phai; F4 an/hien minimap; M ban do lon; F1 menu late join.
@@ -109,13 +110,13 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.6.0          (mod rieng)
+  RepoQoL 3.7.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
                          - sung/tool khong ton pin, bat tu vo han, stamina vo han
                          - chong quai spawn gan xe / trong phong nguoi choi
-                         - 20 hop my pham moi man (it nhat 4 UltraRare), moi hop 5 token
+                         - 20 hop my pham moi man (it nhat 4 UltraRare), token nhan theo setting cua host (vd x20)
                          - thanh mau quai (built-in)
                          - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
                          - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
@@ -242,7 +243,7 @@ def main():
         z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (18/12/2026)\n"
-                   "RepoQoL 3.6.0\n"
+                   "RepoQoL 3.7.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 5
