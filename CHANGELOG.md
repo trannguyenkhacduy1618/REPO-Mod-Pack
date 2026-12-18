@@ -45,3 +45,7 @@
 ### 18/12/2026 - Minimap ve goc duoi trai
 - AlwaysMap `Vertical position = 0.97` (goc duoi trai), giu `Horizontal position = 0.01`, size 400, resolution 512.
 - Fingerprint giu nguyen 8590BC2C2144.
+
+## 18/12/2026 - RepoQoL 3.4.0
+- Thêm phím F7 bật/tắt bảng quái bên phải (InfoKit EnemyBar) cho từng người chơi; trạng thái lưu vào config InfoKit từng máy; cũng có nút trong menu F6.
+- Fingerprint mới: 99FC2BA80452.
