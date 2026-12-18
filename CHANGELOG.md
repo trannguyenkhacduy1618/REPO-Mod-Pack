@@ -41,3 +41,7 @@
 - 20 hộp cosmetic mỗi màn, vẫn đảm bảo >= 4 UltraRare; mỗi hộp nhận 5 token.
 - Thêm HUONG_DAN_NHANH.txt + CAP_NHAT.cmd/CAP_NHAT.ps1 (1 nút tự cập nhật từ GitHub Release) vào zip.
 - Fingerprint giữ nguyên 8590BC2C2144.
+
+### 18/12/2026 - Minimap ve goc duoi trai
+- AlwaysMap `Vertical position = 0.97` (goc duoi trai), giu `Horizontal position = 0.01`, size 400, resolution 512.
+- Fingerprint giu nguyen 8590BC2C2144.
