@@ -43,7 +43,7 @@ def main():
         ("BepInEx/config/com.yanyan.repo.alwaysmap.cfg", {
             "Map render resolution": "512",
             "Map size": "400",
-            "Vertical position": "0.02",
+            "Vertical position": "0.97",
             "Horizontal position": "0.01",
             "Show marker legend": "false",
             "Show valuables": "true",
