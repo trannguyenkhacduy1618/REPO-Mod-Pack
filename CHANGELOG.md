@@ -36,3 +36,8 @@
 - Cosmic boxes: 12 hộp/màn, kế hoạch đảm bảo >= 4 UltraRare; token nhận được x3.
 - Fallback spawner: map/mod map thiếu cosmetic setups hoặc hết volume vẫn spawn đủ 12 hộp (dùng prefab vanilla 'Cosmetic World Object - Common/Uncommon/Rare/Ultra Rare' + ValuableVolume/LevelPoint).
 - Fingerprint mới: 8590BC2C2144.
+
+## 18/12/2026 - RepoQoL 3.3.0
+- 20 hộp cosmetic mỗi màn, vẫn đảm bảo >= 4 UltraRare; mỗi hộp nhận 5 token.
+- Thêm HUONG_DAN_NHANH.txt + CAP_NHAT.cmd/CAP_NHAT.ps1 (1 nút tự cập nhật từ GitHub Release) vào zip.
+- Fingerprint giữ nguyên 8590BC2C2144.
