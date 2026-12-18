@@ -13,7 +13,7 @@ LAN SAU (cap nhat tu dong, 1 nut):
   - No tu tai ban moi nhat tren GitHub va cai lai. Xong.
 
 KIEM TRA NHANH:
-  - Mo BepInEx\LogOutput.log, tim dong: Content fingerprint: 99FC2BA80452
+  - Mo BepInEx\LogOutput.log, tim dong: Content fingerprint: 561A668DF34C
   - Ca 2 ben phai giong nhau; khac thi cai lai zip moi nhat.
 
 CO GI MOI:
