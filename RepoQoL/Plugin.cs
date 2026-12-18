@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.0.1")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -73,6 +73,8 @@ namespace RepoQoL
         internal static int CosmeticSpawned;
         internal static readonly List<SemiFunc.Rarity> CosmeticPlan = new List<SemiFunc.Rarity>();
         internal static int CosmeticPlanIndex;
+        private static int _fallbackMapId;
+        private static bool _fallbackDone;
         internal static readonly HashSet<int> DropDone = new HashSet<int>();
         internal static readonly AccessTools.FieldRef<EnemyHealth, int> HpRef =
             AccessTools.FieldRefAccess<EnemyHealth, int>("healthCurrent");
@@ -127,10 +129,10 @@ namespace RepoQoL
 
             MoreCosmeticBoxes = Config.Bind("6. Cosmetics", "More cosmetic boxes (host)", true,
                 "Spawn cosmetic token boxes (trade for skin pieces) on every level. Host / singleplayer only.");
-            CosmeticBoxMultiplier = Config.Bind("6. Cosmetics", "Boxes per level", 8,
-                "Target number of cosmetic boxes spawned per level.");
-            CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 2,
-                "Multiply tokens received from each extracted box at the result screen. Client-side.");
+            CosmeticBoxMultiplier = Config.Bind("6. Cosmetics", "Boxes per level", 12,
+                "Target number of cosmetic boxes spawned per level (1-20). Plan guarantees at least 4 UltraRare.");
+            CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 3,
+                "Multiply tokens received from each extracted box at the result screen (3 = triple). Client-side.");
             ShowCosmeticMarkers = Config.Bind("6. Cosmetics", "Show cosmetic box markers", true,
                 "Draw a colored marker + distance on screen for cosmetic boxes that are in front of you.");
             ShowCosmeticMapMarkers = Config.Bind("6. Cosmetics", "Show cosmetic boxes on map", true,
@@ -152,7 +154,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.0.1 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.2.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -309,6 +311,238 @@ namespace RepoQoL
                 }
                 catch { }
             }
+            // Fallback: maps / map mods that have too few free ValuableVolumes (or no cosmetic
+            // setups at all) still get the full 12 boxes with at least 4 UltraRare.
+            if (MoreCosmeticBoxes.Value && SemiFunc.RunIsLevel() && SemiFunc.IsMasterClientOrSingleplayer())
+            {
+                try
+                {
+                    Map map = Map.Instance;
+                    if (map != null)
+                    {
+                        int mid = map.GetInstanceID();
+                        if (mid != _fallbackMapId) { _fallbackMapId = mid; _fallbackDone = false; }
+                        if (!_fallbackDone && LevelGenerator.Instance != null && LevelGenerator.Instance.Generated &&
+                            ValuableDirector.instance != null && Refs.SetupComplete(ValuableDirector.instance))
+                        {
+                            _fallbackDone = true;
+                            SpawnMissingCosmeticBoxes();
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        internal static string DefaultCosmeticPath(SemiFunc.Rarity rarity)
+        {
+            switch (rarity)
+            {
+                case SemiFunc.Rarity.Common: return "Cosmetic World Object - Common";
+                case SemiFunc.Rarity.Uncommon: return "Cosmetic World Object - Uncommon";
+                case SemiFunc.Rarity.Rare: return "Cosmetic World Object - Rare";
+                default: return "Cosmetic World Object - Ultra Rare";
+            }
+        }
+
+        internal static bool SpawnCosmeticPrefab(SemiFunc.Rarity rarity, Vector3 pos, Quaternion rot)
+        {
+            try
+            {
+                string path = null;
+                ValuableDirector vd = ValuableDirector.instance;
+                if (vd != null && vd.cosmeticWorldObjectSetups != null)
+                {
+                    int idx = (int)rarity;
+                    if (idx >= 0 && idx < vd.cosmeticWorldObjectSetups.Count)
+                    {
+                        ValuableDirector.CosmeticWorldObjectSetup setup = vd.cosmeticWorldObjectSetups[idx];
+                        if (setup != null && setup.prefab != null && setup.prefab.IsValid())
+                            path = setup.prefab.ResourcePath;
+                    }
+                }
+                if (string.IsNullOrEmpty(path)) path = DefaultCosmeticPath(rarity);
+
+                GameObject go = null;
+                if (GameManager.Multiplayer())
+                {
+                    go = PhotonNetwork.InstantiateRoomObject(path, pos, rot, 0);
+                }
+                else
+                {
+                    GameObject prefab = Resources.Load<GameObject>(path);
+                    if (prefab == null) prefab = Resources.Load<GameObject>(DefaultCosmeticPath(rarity));
+                    if (prefab != null) go = UnityEngine.Object.Instantiate(prefab, pos, rot);
+                }
+                if (go == null)
+                {
+                    if (Log != null) Log.LogWarning("Cosmetic fallback spawn failed: " + path + " (" + rarity + ")");
+                    return false;
+                }
+                CosmeticWorldObject c = go.GetComponent<CosmeticWorldObject>();
+                if (c != null)
+                {
+                    try { c.rarity = rarity; } catch { }
+                }
+                if (Log != null) Log.LogInfo("Cosmetic fallback spawned: " + rarity + " (" + path + ")");
+                return true;
+            }
+            catch (Exception e)
+            {
+                if (Log != null) Log.LogWarning("Cosmetic fallback failed: " + e.Message);
+                return false;
+            }
+        }
+
+        private static void SpawnMissingCosmeticBoxes()
+        {
+            try
+            {
+                int target = Mathf.Clamp(CosmeticBoxMultiplier.Value, 1, 20);
+                if (CosmeticPlan.Count == 0)
+                {
+                    // Build a default plan if the director patch never ran (custom map).
+                    int ultra = Mathf.Min(4, target);
+                    for (int i = 0; i < ultra; i++) CosmeticPlan.Add(SemiFunc.Rarity.UltraRare);
+                    for (int r = 0; r < 3 && CosmeticPlan.Count < target; r++) CosmeticPlan.Add((SemiFunc.Rarity)r);
+                    while (CosmeticPlan.Count < target) CosmeticPlan.Add((SemiFunc.Rarity)UnityEngine.Random.Range(0, 4));
+                }
+
+                int[] want = new int[4];
+                for (int i = 0; i < CosmeticPlan.Count; i++)
+                {
+                    int r = (int)CosmeticPlan[i];
+                    if (r >= 0 && r < 4) want[r]++;
+                }
+
+                CosmeticWorldObject[] existing = FindObjectsByType<CosmeticWorldObject>(FindObjectsSortMode.None);
+                int[] have = new int[4];
+                int totalExisting = 0;
+                for (int i = 0; i < existing.Length; i++)
+                {
+                    CosmeticWorldObject c = existing[i];
+                    if (c == null || !c.isActiveAndEnabled) continue;
+                    totalExisting++;
+                    int r = (int)c.rarity;
+                    if (r >= 0 && r < 4) have[r]++;
+                }
+
+                List<SemiFunc.Rarity> need = new List<SemiFunc.Rarity>();
+                for (int r = 3; r >= 0; r--)   // UltraRare first so the >=4 guarantee wins
+                {
+                    int d = want[r] - have[r];
+                    for (int k = 0; k < d; k++) need.Add((SemiFunc.Rarity)r);
+                }
+                while (totalExisting + need.Count < target)
+                    need.Add((SemiFunc.Rarity)UnityEngine.Random.Range(0, 4));
+                int room = Mathf.Max(0, target - totalExisting);
+                if (room <= 0 || need.Count == 0) return;
+
+                List<ValuableVolume> spots = CollectFreeVolumes(need.Count);
+                int spawned = 0;
+                int si = 0;
+                for (int i = 0; i < need.Count && spawned < room; i++)
+                {
+                    if (si >= spots.Count) break;
+                    ValuableVolume v = spots[si++];
+                    if (SpawnCosmeticPrefab(need[i], v.transform.position, v.transform.rotation)) spawned++;
+                }
+                // Still missing (map with almost no free volumes): use safe level points.
+                if (spawned < room && si >= spots.Count)
+                {
+                    List<LevelPoint> points = SemiFunc.LevelPointsGetAll();
+                    if (points != null)
+                    {
+                        for (int i = 0; i < points.Count && spawned < room; i++)
+                        {
+                            LevelPoint p = points[i];
+                            if (p == null || p.Truck) continue;
+                            Vector3 pos = p.transform.position;
+                            RaycastHit hit;
+                            if (Physics.Raycast(pos + Vector3.up * 2f, Vector3.down, out hit, 12f, LayerMask.GetMask("Default")))
+                                pos = hit.point + Vector3.up * 0.05f;
+                            if (NearExistingCosmeticOrValuable(pos, 2f)) continue;
+                            SemiFunc.Rarity r = need[Mathf.Min(spawned, need.Count - 1)];
+                            if (SpawnCosmeticPrefab(r, pos, Quaternion.identity)) spawned++;
+                        }
+                    }
+                }
+                if (Log != null)
+                    Log.LogInfo("Cosmetic fallback: existing " + totalExisting + "/" + target + ", spawned +" + spawned +
+                                " (UltraRare target " + Mathf.Max(4, want[3]) + ", now " + (have[3] + CountSpawnedUltra(need, spawned)) + ")");
+            }
+            catch (Exception e)
+            {
+                if (Log != null) Log.LogWarning("Cosmetic fallback scan failed: " + e.Message);
+            }
+        }
+
+        private static int CountSpawnedUltra(List<SemiFunc.Rarity> need, int spawned)
+        {
+            int n = 0;
+            for (int i = 0; i < need.Count && i < spawned; i++)
+                if (need[i] == SemiFunc.Rarity.UltraRare) n++;
+            return n;
+        }
+
+        private static bool NearExistingCosmeticOrValuable(Vector3 pos, float radius)
+        {
+            float r2 = radius * radius;
+            CosmeticWorldObject[] cs = FindObjectsByType<CosmeticWorldObject>(FindObjectsSortMode.None);
+            for (int i = 0; i < cs.Length; i++)
+                if (cs[i] != null && (cs[i].transform.position - pos).sqrMagnitude < r2) return true;
+            ValuableObject[] vs = FindObjectsByType<ValuableObject>(FindObjectsSortMode.None);
+            for (int i = 0; i < vs.Length; i++)
+                if (vs[i] != null && (vs[i].transform.position - pos).sqrMagnitude < r2) return true;
+            return false;
+        }
+
+        private static List<ValuableVolume> CollectFreeVolumes(int wantCount)
+        {
+            List<ValuableVolume> list = new List<ValuableVolume>();
+            try
+            {
+                ValuableVolume[] vols = FindObjectsByType<ValuableVolume>(FindObjectsSortMode.None);
+                List<ValuableVolume> candidates = new List<ValuableVolume>();
+                for (int i = 0; i < vols.Length; i++)
+                {
+                    ValuableVolume v = vols[i];
+                    if (v != null && v.isActiveAndEnabled && v.gameObject.activeInHierarchy)
+                        candidates.Add(v);
+                }
+                // shuffle
+                for (int i = candidates.Count - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    ValuableVolume t = candidates[i]; candidates[i] = candidates[j]; candidates[j] = t;
+                }
+                List<Vector3> occupied = new List<Vector3>();
+                ValuableObject[] vs = FindObjectsByType<ValuableObject>(FindObjectsSortMode.None);
+                for (int i = 0; i < vs.Length; i++)
+                    if (vs[i] != null) occupied.Add(vs[i].transform.position);
+                CosmeticWorldObject[] cs = FindObjectsByType<CosmeticWorldObject>(FindObjectsSortMode.None);
+                for (int i = 0; i < cs.Length; i++)
+                    if (cs[i] != null) occupied.Add(cs[i].transform.position);
+                List<PlayerAvatar> players = SemiFunc.PlayerGetList();
+                if (players != null)
+                    for (int i = 0; i < players.Count; i++)
+                        if (players[i] != null) occupied.Add(players[i].transform.position);
+                for (int i = 0; i < candidates.Count && list.Count < wantCount; i++)
+                {
+                    ValuableVolume v = candidates[i];
+                    Vector3 p = v.transform.position;
+                    bool clash = false;
+                    for (int k = 0; k < occupied.Count; k++)
+                    {
+                        if ((occupied[k] - p).sqrMagnitude < 1.5f * 1.5f) { clash = true; break; }
+                    }
+                    if (clash) continue;
+                    list.Add(v);
+                    occupied.Add(p);
+                }
+            }
+            catch { }
+            return list;
         }
 
         private void ToggleMenu()
@@ -563,7 +797,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.0.1");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.2.0");
         }
 
         private void DrawWindow(int id)
@@ -944,6 +1178,8 @@ namespace RepoQoL
             AccessTools.FieldRefAccess<ItemOrb, ItemBattery>("itemBattery");
         internal static readonly AccessTools.FieldRef<EnemyParent, LevelPoint> FirstPoint =
             AccessTools.FieldRefAccess<EnemyParent, LevelPoint>("firstSpawnPoint");
+        internal static readonly AccessTools.FieldRef<ValuableDirector, bool> SetupComplete =
+            AccessTools.FieldRefAccess<ValuableDirector, bool>("setupComplete");
     }
 
     // ---- Infinite ammo fallback ----
@@ -1245,6 +1481,27 @@ namespace RepoQoL
                 Plugin.DropDone.Clear();
                 BuildPlan();
                 __instance.cosmeticWorldObjectsSpawnCurve = FlatCurve();
+                if (__instance.cosmeticWorldObjectSetups == null || __instance.cosmeticWorldObjectSetups.Count == 0)
+                {
+                    // Custom map / old map mod without cosmetic setups: provide the 4 default
+                    // vanilla prefabs so the spawn loop can run (fallback will fill the rest).
+                    var defaults = new List<ValuableDirector.CosmeticWorldObjectSetup>();
+                    for (int r = 0; r < 4; r++)
+                    {
+                        var setup = new ValuableDirector.CosmeticWorldObjectSetup();
+                        setup.rarity = (SemiFunc.Rarity)r;
+                        setup.volume = (ValuableVolume.Type)Mathf.Min(r, 3);
+                        setup.chanceCurve = FlatCurve();
+                        var pr = new PrefabRef();
+                        string path = Plugin.DefaultCosmeticPath((SemiFunc.Rarity)r);
+                        GameObject prefab = Resources.Load<GameObject>(path);
+                        if (prefab != null) pr.SetPrefab(prefab, path);
+                        setup.prefab = pr;
+                        defaults.Add(setup);
+                    }
+                    __instance.cosmeticWorldObjectSetups = defaults;
+                    if (Plugin.Log != null) Plugin.Log.LogInfo("Cosmetic setups were missing on this map -> using default setups.");
+                }
                 if (__instance.cosmeticWorldObjectSetups != null)
                 {
                     foreach (ValuableDirector.CosmeticWorldObjectSetup setup in __instance.cosmeticWorldObjectSetups)
@@ -1263,13 +1520,18 @@ namespace RepoQoL
 
         // One box of every rarity first (Common / Uncommon / Rare / UltraRare),
         // then the remaining slots at random, then shuffle the whole list.
+        // Requirement: at least 4 UltraRare boxes when total >= 4.
         private static void BuildPlan()
         {
             Plugin.CosmeticPlan.Clear();
             int total = Mathf.Clamp(Plugin.CosmeticBoxMultiplier.Value, 1, 20);
 
-            for (int i = 0; i < 4 && Plugin.CosmeticPlan.Count < total; i++)
-                Plugin.CosmeticPlan.Add((SemiFunc.Rarity)i);
+            int ultra = Mathf.Min(4, total);
+            for (int i = 0; i < ultra; i++)
+                Plugin.CosmeticPlan.Add(SemiFunc.Rarity.UltraRare);
+
+            for (int r = 0; r < 3 && Plugin.CosmeticPlan.Count < total; r++)
+                Plugin.CosmeticPlan.Add((SemiFunc.Rarity)r);
 
             while (Plugin.CosmeticPlan.Count < total)
                 Plugin.CosmeticPlan.Add((SemiFunc.Rarity)UnityEngine.Random.Range(0, 4));
@@ -1320,7 +1582,7 @@ namespace RepoQoL
             try
             {
                 List<ValuableDirector.CosmeticWorldObjectSetup> setups = __instance.cosmeticWorldObjectSetups;
-                if (setups == null || setups.Count == 0) return true;
+                if (setups == null || setups.Count == 0) return false;
 
                 int pick = -1;
 
@@ -1367,6 +1629,7 @@ namespace RepoQoL
             if (setups == null || rarity < 0 || rarity >= setups.Count) return false;
             ValuableDirector.CosmeticWorldObjectSetup setup = setups[rarity];
             if (setup == null) return false;
+            if (setup.prefab == null || !setup.prefab.IsValid()) return false;
             int v = (int)setup.volume;
             if (idx == null || vols == null || v < 0 || v >= vols.Length || v >= idx.Length) return false;
             if (vols[v] == null) return false;
