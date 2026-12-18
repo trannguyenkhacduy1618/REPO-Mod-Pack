@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.5.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.6.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -53,6 +53,7 @@ namespace RepoQoL
 
         // ---- Team buffs --------------------------------------------------
         public static ConfigEntry<bool> ShareUpgrades;
+        public static ConfigEntry<bool> TeamInfiniteAmmo;
 
         // ---- HUD ---------------------------------------------------------
         public static ConfigEntry<bool> ShowLoadout;
@@ -141,6 +142,8 @@ namespace RepoQoL
 
             ShareUpgrades = Config.Bind("9. Team buffs", "Team shares host upgrades (host)", true,
                 "Every 2 seconds the host copies the highest upgrade level anyone on the team has (health, stamina, speed, strength, jumps...) to all players, so the whole team gets the host's buffs.");
+            TeamInfiniteAmmo = Config.Bind("9. Team buffs", "Team infinite ammo/battery (host)", true,
+                "Host keeps every gun/tool battery full and syncs it to all players. Works even for players who did NOT install the mod.");
 
             ShowMenu = Config.Bind("7. Menu", "Show settings button", false, "Show the REPO QoL button at the top-right corner. F6 always opens the menu.");
             MenuKey = Config.Bind("7. Menu", "Menu key", KeyCode.F6, "Key that opens this window.");
@@ -157,7 +160,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.5.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.6.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -887,7 +890,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.5.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.6.0");
         }
 
         private void DrawWindow(int id)
@@ -927,6 +930,7 @@ namespace RepoQoL
             GUILayout.Space(6f);
             GUILayout.Label("TEAM BUFFS");
             ShareUpgrades.Value = GUILayout.Toggle(ShareUpgrades.Value, " Team shares host upgrades (host)");
+            TeamInfiniteAmmo.Value = GUILayout.Toggle(TeamInfiniteAmmo.Value, " Team infinite ammo/battery (host, all players)");
 
             GUILayout.Space(6f);
             GUILayout.Label("HUD");
@@ -1326,6 +1330,43 @@ namespace RepoQoL
         {
             if (!Plugin.InfiniteBattery.Value) return;
             if (__instance.batteryLife < 100f) __instance.SetBatteryLife(100);
+        }
+    }
+
+    // ---- Host-side team infinite ammo / battery (works for unmodded clients too) ----
+    // Shooting is master-authoritative (ItemGun.ShootLogic / ShootRPC run on the host) and
+    // the host's ItemBattery is what gates firing. Keeping every ItemBattery full on the
+    // host and letting ItemBattery.BatteryFullPercentChange sync via RPC gives all players
+    // in the room infinite ammo/battery, even if their game has no mods installed.
+    [HarmonyPatch(typeof(ItemBattery), "Update")]
+    internal static class PatchTeamBatteryHost
+    {
+        private static void Postfix(ItemBattery __instance)
+        {
+            if (!Plugin.TeamInfiniteAmmo.Value) return;
+            if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
+            if (__instance == null) return;
+            try
+            {
+                if (__instance.batteryLife < 99.9f) __instance.SetBatteryLife(100);
+            }
+            catch { }
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemGun), "ShootRPC")]
+    internal static class PatchTeamGunRefill
+    {
+        private static void Postfix(ItemGun __instance)
+        {
+            if (!Plugin.TeamInfiniteAmmo.Value) return;
+            if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
+            try
+            {
+                ItemBattery b = Refs.GunBattery(__instance);
+                if (b != null && b.batteryLife < 99.9f) b.SetBatteryLife(100);
+            }
+            catch { }
         }
     }
 
