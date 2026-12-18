@@ -31,3 +31,8 @@
 ### 16/12/2026 - Bật thanh quái bên phải
 - REPOInfoKit EnemyBar: `Enabled=true`, `Corner=TopRight`, `ShowStats=false` (danh sách quái bên phải gọn: tên + thanh máu). RepoQoL built-in vẫn vẽ thanh máu trên đầu quái.
 - Fingerprint giữ nguyên 4401FC5942A1.
+
+## v4.1 - 18/12/2026 (RepoQoL 3.2.0)
+- Cosmic boxes: 12 hộp/màn, kế hoạch đảm bảo >= 4 UltraRare; token nhận được x3.
+- Fallback spawner: map/mod map thiếu cosmetic setups hoặc hết volume vẫn spawn đủ 12 hộp (dùng prefab vanilla 'Cosmetic World Object - Common/Uncommon/Rare/Ultra Rare' + ValuableVolume/LevelPoint).
+- Fingerprint mới: 8590BC2C2144.
