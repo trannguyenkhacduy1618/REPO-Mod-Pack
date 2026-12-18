@@ -49,3 +49,7 @@
 ## 18/12/2026 - RepoQoL 3.4.0
 - Thêm phím F7 bật/tắt bảng quái bên phải (InfoKit EnemyBar) cho từng người chơi; trạng thái lưu vào config InfoKit từng máy; cũng có nút trong menu F6.
 - Fingerprint mới: 99FC2BA80452.
+
+## 18/12/2026 - RepoQoL 3.5.0 (fix drop vat pham)
+- Vat pham roi tu quai duoc dat tren mat san (raycast xuong Default), lech ra khoi xac quai 0.55m, day nhe len tren de de thay; quai bay/tran nha khong con roi vao tran/tuong.
+- Fingerprint moi: 561A668DF34C.
