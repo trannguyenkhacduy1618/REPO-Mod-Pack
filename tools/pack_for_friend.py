@@ -40,13 +40,13 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.0.1          (mod rieng)
+  RepoQoL 3.2.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
                          - sung/tool khong ton pin, bat tu vo han, stamina vo han
                          - chong quai spawn gan xe / trong phong nguoi choi
-                         - 8 hop my pham moi man
+                         - 12 hop my pham moi man (it nhat 4 UltraRare), token x3
                          - thanh mau quai (built-in)
                          - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
                          - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
@@ -162,7 +162,7 @@ def main():
         z.writestr("HUONG_DAN.txt", README.replace("__FP__", fp))
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (16/12/2026)\n"
-                   "RepoQoL 3.0.1\n"
+                   "RepoQoL 3.2.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 2
