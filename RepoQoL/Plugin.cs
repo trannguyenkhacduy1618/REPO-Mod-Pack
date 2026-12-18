@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.3.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.4.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -57,6 +57,7 @@ namespace RepoQoL
         // ---- HUD ---------------------------------------------------------
         public static ConfigEntry<bool> ShowLoadout;
         public static ConfigEntry<bool> LoadoutShowHp;
+        public static ConfigEntry<KeyCode> EnemyBarKey;
 
         // ---- Menu --------------------------------------------------------
         public static ConfigEntry<bool> ShowMenu;
@@ -148,13 +149,15 @@ namespace RepoQoL
                 "Right side panel: every player, their HP and the tools/items in their 3 slots. OFF by default so the minimap stays clean.");
             LoadoutShowHp = Config.Bind("8. HUD", "Show HP in loadout", true,
                 "Print the HP number next to each player name.");
+            EnemyBarKey = Config.Bind("8. HUD", "Enemy bar toggle key", KeyCode.F7,
+                "Each player can press this key to show/hide the InfoKit enemy list on the right side. Client-side, saved to InfoKit config.");
 
             new Harmony("dev.repoqol").PatchAll();
             BuildFingerprint();
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.3.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.4.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -300,6 +303,7 @@ namespace RepoQoL
         {
             Watchdog.Tick();
             if (MenuKey.Value != KeyCode.None && Input.GetKeyDown(MenuKey.Value)) ToggleMenu();
+            if (EnemyBarKey.Value != KeyCode.None && Input.GetKeyDown(EnemyBarKey.Value)) ToggleEnemyBar();
             if (ShowLoadout.Value) RefreshLoadout();
             if ((ShowCosmeticMarkers.Value || ShowCosmeticMapMarkers.Value) && Time.unscaledTime >= _nextCosmeticScan)
             {
@@ -545,6 +549,73 @@ namespace RepoQoL
             return list;
         }
 
+        // ---- Per-player toggle for InfoKit's right-side enemy list (F7) ----
+        private static ConfigEntry<bool> _ikEnemyBar;
+        private static Component _ikPlugin;
+        private static float _nextIkLookup;
+        private static float _enemyBarToastUntil;
+        private static string _enemyBarToast;
+
+        private static void EnsureInfoKitRefs()
+        {
+            if (_ikEnemyBar != null) return;
+            if (Time.unscaledTime < _nextIkLookup) return;
+            _nextIkLookup = Time.unscaledTime + 2f;
+            try
+            {
+                Type t = AccessTools.TypeByName("InfoKit.Plugin");
+                if (t == null) return;
+                FieldInfo f = t.GetField("EnemyBarEnabled", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                if (f != null) _ikEnemyBar = f.GetValue(null) as ConfigEntry<bool>;
+                if (_ikPlugin == null)
+                {
+                    UnityEngine.Object o = UnityEngine.Object.FindFirstObjectByType(t);
+                    _ikPlugin = o as Component;
+                }
+            }
+            catch { }
+        }
+
+        private static void SetEnemyBar(bool on)
+        {
+            EnsureInfoKitRefs();
+            if (_ikEnemyBar == null)
+            {
+                if (Log != null) Log.LogWarning("InfoKit enemy bar not found (is REPOInfoKit installed?)");
+                return;
+            }
+            if (_ikEnemyBar.Value == on) return;
+            _ikEnemyBar.Value = on;
+            try
+            {
+                if (_ikPlugin != null)
+                {
+                    PropertyInfo cp = _ikPlugin.GetType().GetProperty("Config");
+                    object cfg = cp != null ? cp.GetValue(_ikPlugin, null) : null;
+                    if (cfg != null)
+                    {
+                        MethodInfo save = cfg.GetType().GetMethod("Save");
+                        if (save != null) save.Invoke(cfg, null);
+                    }
+                }
+            }
+            catch { }
+            _enemyBarToast = "Enemy bar (right): " + (on ? "ON" : "OFF");
+            _enemyBarToastUntil = Time.unscaledTime + 1.8f;
+            if (Log != null) Log.LogInfo(_enemyBarToast);
+        }
+
+        private static void ToggleEnemyBar()
+        {
+            EnsureInfoKitRefs();
+            if (_ikEnemyBar == null)
+            {
+                if (Log != null) Log.LogWarning("InfoKit enemy bar not found (is REPOInfoKit installed?)");
+                return;
+            }
+            SetEnemyBar(!_ikEnemyBar.Value);
+        }
+
         private void ToggleMenu()
         {
             menuVisible = !menuVisible;
@@ -788,6 +859,25 @@ namespace RepoQoL
             if (ShowCosmeticMapMarkers.Value) DrawCosmeticOnAlwaysMap();
             if (ShowLoadout.Value && !menuVisible) DrawLoadout();
             DrawMismatchWarning();
+            if (_enemyBarToast != null && Time.unscaledTime < _enemyBarToastUntil)
+            {
+                if (warnStyle == null)
+                {
+                    warnStyle = new GUIStyle(GUI.skin.label)
+                    {
+                        fontSize = 16,
+                        fontStyle = FontStyle.Bold,
+                        alignment = TextAnchor.MiddleCenter,
+                        richText = true
+                    };
+                }
+                Color oldC = GUI.color;
+                GUI.color = new Color(0f, 0f, 0f, 0.75f);
+                GUI.Label(new Rect(0f, 24f, Screen.width, 26f), _enemyBarToast, warnStyle);
+                GUI.color = new Color(0.85f, 1f, 0.85f, 1f);
+                GUI.Label(new Rect(0f, 23f, Screen.width, 26f), _enemyBarToast, warnStyle);
+                GUI.color = oldC;
+            }
 
             if (ShowMenu.Value)
             {
@@ -797,7 +887,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.3.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.4.0");
         }
 
         private void DrawWindow(int id)
@@ -840,8 +930,14 @@ namespace RepoQoL
 
             GUILayout.Space(6f);
             GUILayout.Label("HUD");
-            ShowLoadout.Value = GUILayout.Toggle(ShowLoadout.Value, " Team loadout panel (left)");
+            ShowLoadout.Value = GUILayout.Toggle(ShowLoadout.Value, " Team loadout panel (right)");
             LoadoutShowHp.Value = GUILayout.Toggle(LoadoutShowHp.Value, " Show HP in panel");
+            EnsureInfoKitRefs();
+            if (_ikEnemyBar != null)
+            {
+                bool eb = GUILayout.Toggle(_ikEnemyBar.Value, " Enemy list on right side (" + EnemyBarKey.Value + ")");
+                if (eb != _ikEnemyBar.Value) SetEnemyBar(eb);
+            }
 
             GUILayout.Space(6f);
             GUILayout.Label("Host options only work when YOU are the room host.");
