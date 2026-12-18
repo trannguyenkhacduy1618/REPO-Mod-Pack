@@ -23,6 +23,72 @@ CFGS = [
     "dyxc666.MorePlayersSimple.cfg", "HeroHanex.NoItemSpawnLimit.cfg",
 ]
 
+QUICK_GUIDE = """============================================================
+ HUONG DAN NHANH - REPO MOD PACK (v4, 18/12/2026)
+============================================================
+LAN DAU (hoac khi co ban moi):
+  1. Tat game REPO va tat Steam.
+  2. Mo thu muc game: Steam > REPO > chuot phai > Quan ly > Duyet file cuc bo
+  3. Xoa 4 thu neu co: BepInEx, winhttp.dll, doorstop_config.ini, .doorstop_version
+  4. Giai nen file REPO_GuiBan_2026-12-16_v4.zip THANG vao day (Extract here)
+  5. Mo game. Xong.
+
+LAN SAU (cap nhat tu dong, 1 nut):
+  - Tat game, roi bam dup vao CAP_NHAT.cmd trong thu muc game.
+  - No tu tai ban moi nhat tren GitHub va cai lai. Xong.
+
+KIEM TRA NHANH:
+  - Mo BepInEx\\LogOutput.log, tim dong: Content fingerprint: __FP__
+  - Ca 2 ben phai giong nhau; khac thi cai lai zip moi nhat.
+
+CO GI MOI:
+  - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
+  - Minimap goc tren trai net cao; hien cosmic box tren minimap + ban do lon (M).
+  - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
+  - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
+============================================================
+"""
+
+CAP_NHAT_CMD = """@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0CAP_NHAT.ps1"
+"""
+
+CAP_NHAT_PS1 = """$ErrorActionPreference = "Stop"
+$repo = "trannguyenkhacduy1618/REPO-Mod-Pack"
+$game = $PSScriptRoot
+if (-not (Test-Path (Join-Path $game "REPO.exe"))) {
+    $candidates = @("C:\\Program Files (x86)\\Steam\\steamapps\\common\\REPO", "C:\\Program Files\\Steam\\steamapps\\common\\REPO")
+    $found = ""
+    foreach ($c in $candidates) { if (Test-Path (Join-Path $c "REPO.exe")) { $found = $c; break } }
+    if ($found -eq "") { throw "Khong thay REPO.exe. Hay dat file nay vao thu muc game REPO." }
+    $game = $found
+}
+$proc = Get-Process -Name "REPO" -ErrorAction SilentlyContinue
+if ($proc) { throw "REPO.exe dang chay. Hay tat game truoc khi cap nhat." }
+Write-Host "Dang kiem tra ban moi tren GitHub..."
+$headers = @{ "User-Agent" = "REPO-Mod-Pack-Updater" }
+$release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers
+$asset = $release.assets | Where-Object { $_.name -like "REPO_GuiBan_*.zip" } | Select-Object -First 1
+if ($null -eq $asset) { throw "Khong tim thay file zip trong Release moi nhat." }
+$tmp = Join-Path $env:TEMP ("REPO_Update_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$zip = Join-Path $tmp $asset.name
+Write-Host "Dang tai $($asset.name) ..."
+Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -Headers $headers -UseBasicParsing
+$backup = Join-Path $game ("_ModBackup_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+New-Item -ItemType Directory -Force -Path $backup | Out-Null
+foreach ($t in @("BepInEx", "winhttp.dll", "doorstop_config.ini", ".doorstop_version")) {
+    $p = Join-Path $game $t
+    if (Test-Path $p) { Move-Item -Path $p -Destination (Join-Path $backup $t) -Force }
+}
+Write-Host "Dang giai nen ban moi..."
+Expand-Archive -Path $zip -DestinationPath $game -Force
+Write-Host ""
+Write-Host "CAP NHAT XONG! Mo game de choi."
+Write-Host "Ban cu duoc sao luu tai: $backup"
+Read-Host "Nhan Enter de dong"
+"""
+
 README = """============================================================
  R.E.P.O. - BO MOD DAY DU  (ban 16/12/2026 - v4)
 ============================================================
@@ -40,13 +106,13 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.2.0          (mod rieng)
+  RepoQoL 3.3.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
                          - sung/tool khong ton pin, bat tu vo han, stamina vo han
                          - chong quai spawn gan xe / trong phong nguoi choi
-                         - 12 hop my pham moi man (it nhat 4 UltraRare), token x3
+                         - 20 hop my pham moi man (it nhat 4 UltraRare), moi hop 5 token
                          - thanh mau quai (built-in)
                          - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
                          - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
@@ -160,12 +226,15 @@ def main():
             total += add_tree(z, icons, "BepInEx/config/InfoKit")
 
         z.writestr("HUONG_DAN.txt", README.replace("__FP__", fp))
+        z.writestr("HUONG_DAN_NHANH.txt", QUICK_GUIDE.replace("__FP__", fp))
+        z.writestr("CAP_NHAT.cmd", CAP_NHAT_CMD)
+        z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
-                   "REPO Gui Ban v4 (16/12/2026)\n"
-                   "RepoQoL 3.2.0\n"
+                   "REPO Gui Ban v4 (18/12/2026)\n"
+                   "RepoQoL 3.3.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
-        total += 2
+        total += 5
 
     print("entries:", total)
     print("size MB: %.1f" % (ZIP.stat().st_size / 1048576))
