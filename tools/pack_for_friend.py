@@ -1,6 +1,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
+import os
 import time
 
 GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\REPO")
@@ -8,6 +9,8 @@ BE = GAME / "BepInEx"
 OUT = Path(r"C:\Users\MEGEN\WorkBuddy AI\2026-12-09-19-55-35\output")
 OUT.mkdir(parents=True, exist_ok=True)
 ZIP = OUT / "REPO_GuiBan_2026-12-16_v4.zip"
+OVERRIDE_DLL = os.environ.get("REPOQOL_DLL")
+CONFIG_DIR = Path(os.environ.get("REPO_CONFIG_DIR", str(BE / "config")))
 
 DROPSTOP = [".doorstop_version", "doorstop_config.ini", "winhttp.dll"]
 PLUGINS = [
@@ -106,7 +109,7 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.4.0          (mod rieng)
+  RepoQoL 3.5.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
@@ -173,7 +176,10 @@ def add_tree(z, src, arc):
     n = 0
     for p in sorted(src.rglob("*")):
         if p.is_file():
-            z.write(p, arc + "/" + p.relative_to(src).as_posix())
+            if p.name == "RepoQoL.dll" and arc.endswith("/RepoQoL") and OVERRIDE_DLL and os.path.isfile(OVERRIDE_DLL):
+                z.write(OVERRIDE_DLL, arc + "/RepoQoL.dll")
+            else:
+                z.write(p, arc + "/" + p.relative_to(src).as_posix())
             n += 1
     return n
 
@@ -184,6 +190,10 @@ def fingerprint():
     for d in sorted(root.iterdir(), key=lambda p: p.name):
         if d.is_dir():
             size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            if d.name == "RepoQoL" and OVERRIDE_DLL and os.path.isfile(OVERRIDE_DLL):
+                old = d / "RepoQoL.dll"
+                if old.is_file():
+                    size = size - old.stat().st_size + os.path.getsize(OVERRIDE_DLL)
             parts.append(f"{d.name}:{size}")
     parts.sort()
     return hashlib.md5("|".join(parts).encode("utf-8")).hexdigest()[:12].upper(), parts
@@ -215,14 +225,14 @@ def main():
             total += add_tree(z, d, "BepInEx/plugins/" + name)
 
         for c in CFGS:
-            p = BE / "config" / c
+            p = CONFIG_DIR / c
             if p.is_file():
                 z.write(p, "BepInEx/config/" + c)
                 total += 1
             else:
                 print("  ! missing cfg:", c)
 
-        icons = BE / "config" / "InfoKit"
+        icons = CONFIG_DIR / "InfoKit"
         if icons.is_dir():
             total += add_tree(z, icons, "BepInEx/config/InfoKit")
 
@@ -232,7 +242,7 @@ def main():
         z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (18/12/2026)\n"
-                   "RepoQoL 3.4.0\n"
+                   "RepoQoL 3.5.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 5
