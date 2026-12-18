@@ -57,3 +57,8 @@
 ## 18/12/2026 - RepoQoL 3.6.0 (vo han dan cho ca nguoi khong cai mod)
 - Them [9. Team buffs] Team infinite ammo/battery (host) = true: host giu moi ItemBattery luon 100% va dong bo RPC pin cho ca phong; khong can client cai mod van ban sung vo han (vi ban sung do host xu ly).
 - Fingerprint moi: D7D93B9822B4.
+
+## 18/12/2026 - RepoQoL 3.7.0
+- Fix drop vat pham: quai chet roi dung tren san gan xac (ca quai bay / tren tran), khong ban vang vao tuong/hom; giam luc nem.
+- Token multiplier do host dieu khien: host phat setting vao phong, client co RepoQoL nhan dung he so host dat (vd x20).
+- Fingerprint moi: BC0318048E30.
