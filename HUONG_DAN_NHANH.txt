@@ -1,0 +1,24 @@
+============================================================
+ HUONG DAN NHANH - REPO MOD PACK (v4, 18/12/2026)
+============================================================
+LAN DAU (hoac khi co ban moi):
+  1. Tat game REPO va tat Steam.
+  2. Mo thu muc game: Steam > REPO > chuot phai > Quan ly > Duyet file cuc bo
+  3. Xoa 4 thu neu co: BepInEx, winhttp.dll, doorstop_config.ini, .doorstop_version
+  4. Giai nen file REPO_GuiBan_2026-12-16_v4.zip THANG vao day (Extract here)
+  5. Mo game. Xong.
+
+LAN SAU (cap nhat tu dong, 1 nut):
+  - Tat game, roi bam dup vao CAP_NHAT.cmd trong thu muc game.
+  - No tu tai ban moi nhat tren GitHub va cai lai. Xong.
+
+KIEM TRA NHANH:
+  - Mo BepInEx\LogOutput.log, tim dong: Content fingerprint: 8590BC2C2144
+  - Ca 2 ben phai giong nhau; khac thi cai lai zip moi nhat.
+
+CO GI MOI:
+  - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
+  - Minimap goc tren trai net cao; hien cosmic box tren minimap + ban do lon (M).
+  - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
+  - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
+============================================================
