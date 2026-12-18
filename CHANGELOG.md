@@ -53,3 +53,7 @@
 ## 18/12/2026 - RepoQoL 3.5.0 (fix drop vat pham)
 - Vat pham roi tu quai duoc dat tren mat san (raycast xuong Default), lech ra khoi xac quai 0.55m, day nhe len tren de de thay; quai bay/tran nha khong con roi vao tran/tuong.
 - Fingerprint moi: 561A668DF34C.
+
+## 18/12/2026 - RepoQoL 3.6.0 (vo han dan cho ca nguoi khong cai mod)
+- Them [9. Team buffs] Team infinite ammo/battery (host) = true: host giu moi ItemBattery luon 100% va dong bo RPC pin cho ca phong; khong can client cai mod van ban sung vo han (vi ban sung do host xu ly).
+- Fingerprint moi: D7D93B9822B4.
