@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.4.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.5.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -157,7 +157,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.4.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.5.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -887,7 +887,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.4.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.5.0");
         }
 
         private void DrawWindow(int id)
@@ -1460,28 +1460,67 @@ namespace RepoQoL
                     Plugin.Log?.LogWarning("Drop skipped: itemDictionary is empty.");
                     return;
                 }
-                if (item.prefab == null)
+                if (item.prefab == null || !item.prefab.IsValid())
                 {
                     Plugin.Log?.LogWarning("Drop skipped: '" + item.itemName + "' has no prefab.");
                     return;
                 }
 
-                Vector3 pos = __instance.transform.position + Vector3.up * 0.5f;
-                bool ok;
+                // Drop visibly on the floor next to the corpse (flying/ceiling enemies used to
+                // drop inside the ceiling or inside their own model, so players never saw it).
+                Vector3 basePos = __instance.transform.position;
+                if (owner != null)
+                {
+                    Vector3 op = owner.transform.position;
+                    if (op.sqrMagnitude > 0.01f) basePos = op;
+                }
+                Vector3 dir = new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f));
+                if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+                dir.Normalize();
+
+                Vector3 pos = basePos + Vector3.up * 0.8f;
+                RaycastHit hit;
+                int mask = LayerMask.GetMask("Default");
+                if (Physics.Raycast(basePos + Vector3.up * 1.2f, Vector3.down, out hit, 40f, mask, QueryTriggerInteraction.Ignore))
+                    pos = hit.point + Vector3.up * 0.75f;
+                pos += dir * 0.55f;
+                if (Physics.CheckSphere(pos, 0.22f, mask, QueryTriggerInteraction.Ignore))
+                    pos = basePos + Vector3.up * 1.4f;
+
+                GameObject spawnedGo = null;
                 if (!GameManager.Multiplayer())
                 {
-                    UnityEngine.Object spawned = UnityEngine.Object.Instantiate(item.prefab.Prefab, pos, Quaternion.identity);
-                    ok = spawned != null;
+                    GameObject prefab = item.prefab.Prefab;
+                    if (prefab == null) prefab = Resources.Load<GameObject>(item.prefab.ResourcePath);
+                    if (prefab != null)
+                    {
+                        UnityEngine.Object spawned = UnityEngine.Object.Instantiate(prefab, pos, Quaternion.identity);
+                        spawnedGo = spawned as GameObject;
+                    }
                 }
                 else
                 {
-                    GameObject spawned = PhotonNetwork.InstantiateRoomObject(item.prefab.ResourcePath, pos, Quaternion.identity, 0);
-                    ok = spawned != null;
+                    spawnedGo = PhotonNetwork.InstantiateRoomObject(item.prefab.ResourcePath, pos, Quaternion.identity, 0);
+                }
+                bool ok = spawnedGo != null;
+                if (ok)
+                {
+                    try
+                    {
+                        Rigidbody rb = spawnedGo.GetComponent<Rigidbody>();
+                        if (rb == null) rb = spawnedGo.GetComponentInChildren<Rigidbody>();
+                        if (rb != null)
+                        {
+                            rb.position = pos;
+                            rb.AddForce((Vector3.up * 2.2f + dir * 1.1f) * rb.mass, ForceMode.Impulse);
+                        }
+                    }
+                    catch { }
                 }
 
                 if (Plugin.Log != null)
                     Plugin.Log.LogInfo("Drop from " + (owner != null ? owner.name : __instance.name) +
-                                       ": " + item.itemName + (ok ? " ok" : " FAILED (prefab not in Resources?)"));
+                                       ": " + item.itemName + (ok ? " ok at " + pos.ToString("F1") : " FAILED (prefab not in Resources?)"));
             }
             catch (Exception e) { Plugin.Log?.LogWarning("Item drop failed: " + e.Message); }
         }
