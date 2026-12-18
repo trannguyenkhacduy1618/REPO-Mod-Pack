@@ -15,7 +15,7 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.3.0          (mod rieng)
+  RepoQoL 3.4.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
@@ -51,6 +51,7 @@ PHIM TAT
   F4  an/hien mini-map           F5  di chuyen/chinh mini-map
   M   ban do lon (bam vao do de teleport)
   F6  menu RepoQoL (cosmetic map marker, chia buff doi, ...)
+  F7  bat/tat bang quai ben phai (ai muon xem thi xem)
   B   mute am thanh (phim goc cua game)
   O   (chi chu phong) mo/dong phong cho nguoi vao giua van
   Giu Alt trai = hien chuot de bam nut
@@ -61,7 +62,7 @@ NEU BI KICK / KHONG VAO DUOC
   Mo file:  BepInEx\LogOutput.log
   Tim dong: Content fingerprint: XXXXXXXXXXXX
   Chu phong va nguoi choi phai GIONG NHAU.
-  Ban v4 nay co fingerprint: 8590BC2C2144
+  Ban v4 nay co fingerprint: 99FC2BA80452
   Khac nhau = 2 ben cai khac bo mod -> xoa sach BepInEx roi giai nen lai zip nay.
 
 ------------------------------------------------------------
