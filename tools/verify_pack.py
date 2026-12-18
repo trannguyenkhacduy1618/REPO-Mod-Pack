@@ -49,13 +49,13 @@ def main():
             "Show valuables": "true",
         }),
         ("BepInEx/config/dev.repoqol.cfg", {
-            "Shotgun damage multiplier (host)": "2",
             "Show settings button": "false",
             "Team loadout panel": "false",
             "Show cosmetic boxes on map": "true",
             "Show cosmetic box markers": "true",
-            "More shop items (host)": "false",
             "Team shares host upgrades (host)": "true",
+            "Enemy drops a random item (host)": "true",
+            "Drop chance %": "100",
         }),
         ("BepInEx/config/cn_xc.LateJoinSimple.cfg", {
             "ShowHud": "false",
