@@ -43,7 +43,7 @@ KIEM TRA NHANH:
 
 CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
-  - Minimap goc tren trai net cao; hien cosmic box tren minimap + ban do lon (M).
+  - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
   - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
   - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
@@ -122,7 +122,7 @@ CO GI TRONG DAY (10 mod)
                          - KHONG con chu goc trai man hinh (da tat nut REPO QoL,
                            bang TEAM, HUD LateJoin, legend cua map)
                          - F6 mo menu RepoQoL (cua so nam ben phai, khong che map)
-  AlwaysMap 1.5.2        mini-map goc TREN TRAI, do net cao (512px, size 400):
+  AlwaysMap 1.5.2        mini-map goc DUOI TRAI, do net cao (512px, size 400):
                          quai, DO/LOOT, xe day, dong doi, ten + gia tung mon.
                          F4 an/hien, F5 di chuyen/chinh, M ban do lon
                          (ban do lon cung co cosmic box + teleport)
@@ -161,7 +161,7 @@ MUON TAT MOD / CHINH MINI-MAP
   Xoa thu muc tuong ung trong BepInEx\\plugins
   (vi du xoa RepoQoL la mat drop 100% / shotgun x2).
   Vi tri mini-map: BepInEx\\config\\com.yanyan.repo.alwaysmap.cfg
-    Vertical position = 0.02  (tren cung; doi 0.97 neu muon goc duoi trai)
+    Vertical position = 0.97  (goc duoi trai; doi 0.02 neu muon goc tren trai)
     Horizontal position = 0.01
     Map size = 400, Map render resolution = 512
 ============================================================
