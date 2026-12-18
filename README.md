@@ -11,7 +11,7 @@ Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự
 | Mod | Vai trò |
 |---|---|
 | **RepoQoL 3.3.0** (tự làm) | Quái chết rơi 1 vật phẩm 100%; **chỉ shotgun x2 sát thương**, vũ khí khác giữ gốc; orb không phát nổ; vô hạn đạn/pin/stamina; chống quái spawn gần xe/phòng người chơi; 20 hộp cosmetic mỗi màn (ít nhất 4 UltraRare), mỗi hộp 5 token; thanh máu quái; **hiện vị trí cosmic box trên minimap + bản đồ lớn** (hình thoi theo độ hiếm); cả đội dùng chung buff nâng cấp với host; đã bỏ toàn bộ chữ ở góc trái màn hình |
-| **AlwaysMap 1.5.2** | Minimap **góc trên trái**, độ nét cao (render 512px, size 400), hiện quái / đồ loot / xe đẩy / đồng đội / tên + giá; F4 ẩn hiện, F5 chỉnh, M bản đồ lớn |
+| **AlwaysMap 1.5.2** | Minimap **góc dưới trái**, độ nét cao (render 512px, size 400), hiện quái / đồ loot / xe đẩy / đồng đội / tên + giá; F4 ẩn hiện, F5 chỉnh, M bản đồ lớn |
 | **LateJoinSimple 1.0.6** | Vào giữa ván (chủ phòng bật/tắt bằng O); đã tắt HUD góc trái, F1 mở cài đặt |
 | **MorePlayersSimple** | Giới hạn phòng (private 6 / public 20) |
 | **MoreUIPanel** | Thư viện giao diện đi kèm LateJoinSimple |
@@ -92,7 +92,7 @@ RepoQoL\build.cmd
 - RepoQoL tính fingerprint từ tên + tổng byte các thư mục trong `BepInEx/plugins`; vì vậy khi thêm/bớt/sửa file trong plugin phải đóng gói lại và cập nhật cả 2 phía.
 - Cosmic box trên bản đồ: RepoQoL đọc instance `AlwaysMap.Plugin` qua reflection và vẽ đè lên minimap/bản đồ lớn bằng đúng phép chiếu của AlwaysMap (không patch vào DLL của AlwaysMap). Màu: trắng = Common, xanh lá = Uncommon, xanh dương = Rare, hồng tím = UltraRare.
 - Đã tắt chữ góc trái: nút `REPO QoL`, bảng `TEAM`, HUD LateJoinSimple, legend của AlwaysMap; marker cosmetic trên màn hình chỉ vẽ khi hộp nằm trong tầm nhìn (không dán chữ ra mép màn hình).
-- Muốn minimap ở góc dưới trái: sửa `Vertical position = 0.97` trong `configs/com.yanyan.repo.alwaysmap.cfg`.
+- Minimap mặc định ở **góc dưới trái** (`Vertical position = 0.97`); muốn lên góc trên trái thì đổi thành `0.02` trong `configs/com.yanyan.repo.alwaysmap.cfg`.
 
 ## Cấu trúc repo
 
