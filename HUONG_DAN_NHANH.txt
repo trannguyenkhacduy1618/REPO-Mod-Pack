@@ -13,12 +13,12 @@ LAN SAU (cap nhat tu dong, 1 nut):
   - No tu tai ban moi nhat tren GitHub va cai lai. Xong.
 
 KIEM TRA NHANH:
-  - Mo BepInEx\LogOutput.log, tim dong: Content fingerprint: 8590BC2C2144
+  - Mo BepInEx\LogOutput.log, tim dong: Content fingerprint: 99FC2BA80452
   - Ca 2 ben phai giong nhau; khac thi cai lai zip moi nhat.
 
 CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
   - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
   - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
-  - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
+  - F6 mo menu RepoQoL; F7 bat/tat bang quai ben phai; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
