@@ -45,7 +45,7 @@ CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, moi hop nhan 5 token.
   - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
   - Thanh mau quai ben phai; shotgun x2; vo han dan/pin; drop 100%; orb khong no.
-  - F6 mo menu RepoQoL; F4 an/hien minimap; M ban do lon; F1 menu late join.
+  - F6 mo menu RepoQoL; F7 bat/tat bang quai ben phai; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
 """
 
@@ -106,7 +106,7 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (10 mod)
 ------------------------------------------------------------
-  RepoQoL 3.3.0          (mod rieng)
+  RepoQoL 3.4.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - CHI shotgun x2 sat thuong, vu khi khac goc
                          - orb khong phat no
@@ -142,6 +142,7 @@ PHIM TAT
   F4  an/hien mini-map           F5  di chuyen/chinh mini-map
   M   ban do lon (bam vao do de teleport)
   F6  menu RepoQoL (cosmetic map marker, chia buff doi, ...)
+  F7  bat/tat bang quai ben phai (ai muon xem thi xem)
   B   mute am thanh (phim goc cua game)
   O   (chi chu phong) mo/dong phong cho nguoi vao giua van
   Giu Alt trai = hien chuot de bam nut
@@ -231,7 +232,7 @@ def main():
         z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (18/12/2026)\n"
-                   "RepoQoL 3.3.0\n"
+                   "RepoQoL 3.4.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 5
