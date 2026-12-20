@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.7.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.8.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -24,6 +24,7 @@ namespace RepoQoL
         public static ConfigEntry<bool> InfiniteBattery;
         public static ConfigEntry<bool> InfiniteEnergy;
         public static ConfigEntry<int> ShotgunMultiplier;
+        public static ConfigEntry<bool> ShotgunOneShot;
 
         // ---- Shop --------------------------------------------------------
         public static ConfigEntry<bool> MoreShopItems;
@@ -78,6 +79,7 @@ namespace RepoQoL
         private static int _fallbackMapId;
         private static bool _fallbackDone;
         internal static readonly HashSet<int> DropDone = new HashSet<int>();
+        internal static readonly List<Vector3> RecentDropPos = new List<Vector3>();
         internal static readonly AccessTools.FieldRef<EnemyHealth, int> HpRef =
             AccessTools.FieldRefAccess<EnemyHealth, int>("healthCurrent");
         internal static readonly AccessTools.FieldRef<PlayerHealth, int> PlayerHpRef =
@@ -105,6 +107,8 @@ namespace RepoQoL
                 "Sprint never drains stamina. Client-side.");
             ShotgunMultiplier = Config.Bind("1. Combat", "Shotgun damage multiplier (host)", 2,
                 "ONLY the shotgun's pellets are multiplied by this. Every other weapon (handgun, tranq, melee, grenades...) stays 100% vanilla. Host / singleplayer only.");
+            ShotgunOneShot = Config.Bind("1. Combat", "Shotgun one-shot (all difficulties)", true,
+                "Shotgun pellets instantly kill any enemy, including Super Moon (sets enemyKill + huge damage on shotgun bullets). Host / singleplayer only.");
 
             MoreShopItems = Config.Bind("3. Shop", "More shop items (host)", false,
                 "Increase how many items the shop places. OFF by default because MoreShopItems mod is installed.");
@@ -136,8 +140,8 @@ namespace RepoQoL
                 "Target number of cosmetic boxes spawned per level (1-20). Plan guarantees at least 4 UltraRare.");
             CosmeticTokenMultiplier = Config.Bind("6. Cosmetics", "Token multiplier", 5,
                 "Multiply tokens received from each extracted box at the result screen (5 = x5). Client-side.");
-            ShowCosmeticMarkers = Config.Bind("6. Cosmetics", "Show cosmetic box markers", true,
-                "Draw a colored marker + distance on screen for cosmetic boxes that are in front of you.");
+            ShowCosmeticMarkers = Config.Bind("6. Cosmetics", "Show cosmetic box markers", false,
+                "Draw a colored marker + distance on screen for cosmetic boxes that are in front of you. OFF: boxes only show on the minimap / full map (M).");
             ShowCosmeticMapMarkers = Config.Bind("6. Cosmetics", "Show cosmetic boxes on map", true,
                 "Draw a colored diamond for every cosmetic box on the AlwaysMap minimap and full map.");
 
@@ -161,7 +165,7 @@ namespace RepoQoL
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.7.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.8.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -891,7 +895,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.7.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.8.0");
         }
 
         private void DrawWindow(int id)
@@ -1410,6 +1414,19 @@ namespace RepoQoL
 
                 int before = hc.enemyDamage;
                 bool kill = hc.enemyKill;
+                if (Plugin.ShotgunOneShot.Value)
+                {
+                    // One-shot even on Super Moon: enemyKill damages the target by its full
+                    // current HP; the huge enemyDamage is a backup if a hit runs the normal path.
+                    hc.enemyKill = true;
+                    if (hc.enemyDamage < 1000000000) hc.enemyDamage = 1000000000;
+                    if (!loggedOnce)
+                    {
+                        loggedOnce = true;
+                        Plugin.Log?.LogInfo("Shotgun bullet: ONE-SHOT enabled (enemyKill=true, enemyDamage=" + hc.enemyDamage + ")");
+                    }
+                    return;
+                }
                 if (before > 0)
                 {
                     long v = (long)before * mult;
@@ -1564,38 +1581,20 @@ namespace RepoQoL
 
         private static Vector3 FindDropPosition(Vector3 basePos, Vector3 dir)
         {
-            int mask = LayerMask.GetMask("Default");
-            bool found = false;
-            float bestY = float.NegativeInfinity;
-            Vector3 best = basePos;
-            try
-            {
-                // Cast from just above the corpse downward. Reject surfaces above the corpse
-                // (ceiling/roof) and pick the highest walkable floor below it.
-                RaycastHit[] hits = Physics.RaycastAll(basePos + Vector3.up * 0.9f, Vector3.down, 60f, mask, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < hits.Length; i++)
-                {
-                    RaycastHit h = hits[i];
-                    if (h.normal.y < 0.55f) continue;
-                    if (h.point.y > basePos.y + 0.15f) continue;
-                    if (!found || h.point.y > bestY) { found = true; bestY = h.point.y; best = h.point; }
-                }
-            }
-            catch { }
+            // Use every raycast layer (map mods put floors on different layers than "Default").
+            int mask = Physics.DefaultRaycastLayers;
+            Vector3 floor;
+            bool found = TryFindFloor(basePos, mask, out floor);
+            if (!found) found = TryFindFloor(basePos, ~0, out floor);
 
             if (found)
             {
-                for (int k = 0; k < 4; k++)
-                {
-                    Vector3 d = Quaternion.Euler(0f, k * 90f, 0f) * dir;
-                    Vector3 cand = best + Vector3.up * 0.65f + d * 0.45f;
-                    if (!Physics.CheckSphere(cand, 0.3f, mask, QueryTriggerInteraction.Ignore)) return cand;
-                }
-                Vector3 c0 = best + Vector3.up * 0.75f;
-                if (!Physics.CheckSphere(c0, 0.3f, mask, QueryTriggerInteraction.Ignore)) return c0;
+                Vector3 chosen;
+                if (TryPickAround(floor, dir, mask, out chosen)) return chosen;
             }
 
-            // Fallback: nearest non-truck LevelPoint (walkable floor placed by level generator).
+            // Fallback: nearest non-truck LevelPoint, but spread drops around it and avoid
+            // stacking multiple kills in the same room on the exact same spot.
             try
             {
                 List<LevelPoint> points = SemiFunc.LevelPointsGetAll();
@@ -1614,16 +1613,94 @@ namespace RepoQoL
                 if (bestP != null)
                 {
                     Vector3 pp = bestP.transform.position;
-                    RaycastHit h2;
-                    if (Physics.Raycast(pp + Vector3.up * 1.5f, Vector3.down, out h2, 20f, mask, QueryTriggerInteraction.Ignore))
-                        pp = h2.point;
-                    Vector3 cand = pp + Vector3.up * 0.65f + dir * 0.35f;
-                    if (!Physics.CheckSphere(cand, 0.3f, mask, QueryTriggerInteraction.Ignore)) return cand;
-                    return pp + Vector3.up * 0.65f;
+                    for (int attempt = 0; attempt < 16; attempt++)
+                    {
+                        float ang = UnityEngine.Random.Range(0f, 360f);
+                        float rad = attempt < 8 ? UnityEngine.Random.Range(0.45f, 0.95f) : UnityEngine.Random.Range(0.95f, 1.6f);
+                        Vector3 off = Quaternion.Euler(0f, ang, 0f) * Vector3.forward * rad;
+                        Vector3 probe = pp + off;
+                        Vector3 fl;
+                        if (TryFindFloor(probe + Vector3.up * 1.5f, mask, out fl)) probe = fl;
+                        Vector3 cand = probe + Vector3.up * 0.65f;
+                        if (IsDropSpotFree(cand, mask)) { RememberDrop(cand); return cand; }
+                    }
+                    Vector3 c2 = pp + Vector3.up * 0.65f;
+                    RememberDrop(c2);
+                    return c2;
                 }
             }
             catch { }
-            return basePos + Vector3.up * 0.65f + dir * 0.4f;
+
+            // Last resort: spread around the corpse itself.
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                float ang = UnityEngine.Random.Range(0f, 360f);
+                Vector3 cand = basePos + Quaternion.Euler(0f, ang, 0f) * Vector3.forward * UnityEngine.Random.Range(0.4f, 0.9f) + Vector3.up * 0.65f;
+                if (IsDropSpotFree(cand, mask)) { RememberDrop(cand); return cand; }
+            }
+            Vector3 final = basePos + Vector3.up * 0.65f;
+            RememberDrop(final);
+            return final;
+        }
+
+        private static bool TryFindFloor(Vector3 basePos, int mask, out Vector3 floor)
+        {
+            floor = basePos;
+            bool found = false;
+            float bestY = float.NegativeInfinity;
+            try
+            {
+                RaycastHit[] hits = Physics.RaycastAll(basePos + Vector3.up * 0.9f, Vector3.down, 80f, mask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    RaycastHit h = hits[i];
+                    if (h.collider == null || h.collider.isTrigger) continue;
+                    if (h.normal.y < 0.5f) continue;
+                    if (h.point.y > basePos.y + 0.2f) continue;          // ceiling / roof above the corpse
+                    if (h.collider.GetComponentInParent<EnemyParent>() != null) continue;
+                    if (h.collider.GetComponentInParent<PlayerAvatar>() != null) continue;
+                    if (h.collider.GetComponentInParent<ItemAttributes>() != null) continue;
+                    if (h.collider.GetComponentInParent<PhysGrabObject>() != null) continue;
+                    if (!found || h.point.y > bestY) { found = true; bestY = h.point.y; floor = h.point; }
+                }
+            }
+            catch { }
+            return found;
+        }
+
+        private static bool TryPickAround(Vector3 floor, Vector3 dir, int mask, out Vector3 chosen)
+        {
+            chosen = floor + Vector3.up * 0.65f;
+            float[] radii = { 0.55f, 0.9f, 1.25f, 0.35f };
+            for (int r = 0; r < radii.Length; r++)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 d = Quaternion.Euler(0f, k * 45f, 0f) * dir;
+                    Vector3 cand = floor + Vector3.up * 0.65f + d * radii[r];
+                    if (IsDropSpotFree(cand, mask)) { RememberDrop(cand); chosen = cand; return true; }
+                }
+            }
+            if (IsDropSpotFree(chosen, mask)) { RememberDrop(chosen); return true; }
+            return false;
+        }
+
+        private static bool IsDropSpotFree(Vector3 pos, int mask)
+        {
+            try
+            {
+                if (Physics.CheckSphere(pos, 0.32f, mask, QueryTriggerInteraction.Ignore)) return false;
+                for (int i = 0; i < Plugin.RecentDropPos.Count; i++)
+                    if ((Plugin.RecentDropPos[i] - pos).sqrMagnitude < 0.8f * 0.8f) return false;
+            }
+            catch { return false; }
+            return true;
+        }
+
+        private static void RememberDrop(Vector3 pos)
+        {
+            Plugin.RecentDropPos.Add(pos);
+            if (Plugin.RecentDropPos.Count > 40) Plugin.RecentDropPos.RemoveAt(0);
         }
 
         private static Item PickRandomItem()
@@ -1715,6 +1792,7 @@ namespace RepoQoL
                 Plugin.CosmeticSpawned = 0;
                 Plugin.CosmeticPlanIndex = 0;
                 Plugin.DropDone.Clear();
+                Plugin.RecentDropPos.Clear();
                 BuildPlan();
                 __instance.cosmeticWorldObjectsSpawnCurve = FlatCurve();
                 if (__instance.cosmeticWorldObjectSetups == null || __instance.cosmeticWorldObjectSetups.Count == 0)
