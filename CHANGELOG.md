@@ -62,3 +62,11 @@
 - Fix drop vat pham: quai chet roi dung tren san gan xac (ca quai bay / tren tran), khong ban vang vao tuong/hom; giam luc nem.
 - Token multiplier do host dieu khien: host phat setting vao phong, client co RepoQoL nhan dung he so host dat (vd x20).
 - Fingerprint moi: BC0318048E30.
+
+## 20/12/2026 - RepoQoL 3.8.0 + tich hop ShrinkCart
+- Tich hop ShrinkCart 0.3.2 + ScalerCore 1.1.1 + REPOConfig 1.2.7 + MenuLib 2.6.0 vao pack (14 plugin) de khong con xung dot/kick khi choi voi ban be cai ShrinkCart.
+- Tat thanh mau mod mac dinh: InfoKit EnemyBar=false, RepoQoL built-in health bars=false (F7 van bat/tat duoc InfoKit bar).
+- Cosmic box chi hien tren minimap + ban do lon (M); tat marker tren man hinh.
+- Shotgun one-shot ca Super Moon (enemyKill + damage lon).
+- Fix vat pham roi: raycast moi layer, bo qua collider quai/nguoi/vat the, spread quanh xac, tranh xep cung cho o mot so map.
+- Fingerprint moi: E219467618D1.
