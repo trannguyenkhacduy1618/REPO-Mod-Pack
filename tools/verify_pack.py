@@ -52,10 +52,15 @@ def main():
             "Show settings button": "false",
             "Team loadout panel": "false",
             "Show cosmetic boxes on map": "true",
-            "Show cosmetic box markers": "true",
+            "Show cosmetic box markers": "false",
+            "Monster health bars (built-in)": "false",
+            "Shotgun one-shot (all difficulties)": "true",
             "Team shares host upgrades (host)": "true",
             "Enemy drops a random item (host)": "true",
             "Drop chance %": "100",
+        }),
+        ("BepInEx/config/trann.infokit.cfg", {
+            "Enabled": "false",
         }),
         ("BepInEx/config/cn_xc.LateJoinSimple.cfg", {
             "ShowHud": "false",
