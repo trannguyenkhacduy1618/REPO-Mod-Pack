@@ -1,6 +1,6 @@
 # R.E.P.O. Mod Pack (v4 - 16/12/2026)
 
-Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự làm **RepoQoL 3.7.0** và các mod tải trên mạng đã được cấu hình tối ưu, khóa fingerprint để vào phòng không bị kick.
+Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự làm **RepoQoL 3.8.0** và các mod tải trên mạng đã được cấu hình tối ưu, khóa fingerprint để vào phòng không bị kick.
 
 - **Fingerprint bản v4:** `D7D93B9822B4` (10 thư mục plugin)
 - **File cài đặt:** `dist/REPO_GuiBan_2026-12-16_v4.zip` (21.2 MB)
@@ -10,7 +10,7 @@ Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự
 
 | Mod | Vai trò |
 |---|---|
-| **RepoQoL 3.7.0** (tự làm) | Quái chết rơi 1 vật phẩm 100%; **chỉ shotgun x2 sát thương**, vũ khí khác giữ gốc; orb không phát nổ; vô hạn đạn/pin/stamina; chống quái spawn gần xe/phòng người chơi; 20 hộp cosmetic mỗi màn (ít nhất 4 UltraRare), token nhân theo cài đặt của host (host đặt bao nhiêu thì mọi người có mod nhận bấy nhiêu); thanh máu quái; **hiện vị trí cosmic box trên minimap + bản đồ lớn** (hình thoi theo độ hiếm); cả đội dùng chung buff nâng cấp với host; đã bỏ toàn bộ chữ ở góc trái màn hình |
+| **RepoQoL 3.8.0** (tự làm) | Quái chết rơi 1 vật phẩm 100%; **chỉ shotgun x2 sát thương**, vũ khí khác giữ gốc; orb không phát nổ; vô hạn đạn/pin/stamina; chống quái spawn gần xe/phòng người chơi; 20 hộp cosmetic mỗi màn (ít nhất 4 UltraRare), token nhân theo cài đặt của host (host đặt bao nhiêu thì mọi người có mod nhận bấy nhiêu); thanh máu quái; **hiện vị trí cosmic box trên minimap + bản đồ lớn** (hình thoi theo độ hiếm); cả đội dùng chung buff nâng cấp với host; đã bỏ toàn bộ chữ ở góc trái màn hình |
 | **AlwaysMap 1.5.2** | Minimap **góc dưới trái**, độ nét cao (render 512px, size 400), hiện quái / đồ loot / xe đẩy / đồng đội / tên + giá; F4 ẩn hiện, F5 chỉnh, M bản đồ lớn |
 | **LateJoinSimple 1.0.6** | Vào giữa ván (chủ phòng bật/tắt bằng O); đã tắt HUD góc trái, F1 mở cài đặt |
 | **MorePlayersSimple** | Giới hạn phòng (private 6 / public 20) |
@@ -18,8 +18,10 @@ Bộ mod R.E.P.O. dùng chung cho nhóm bạn (host + bạn bè), gồm mod tự
 | **NoOrbLimit 1.1.0** | Quái chết luôn rơi orb, không giới hạn |
 | **MoreShopItems 4.3.2** | Shop nhiều đồ + thêm kệ |
 | **NoItemSpawnLimit** | Bắt buộc cho MoreShopItems (đồ mua xếp được vào xe) |
-| **REPOInfoKit 0.1.0** | Nâng cấp khởi đầu cấp 1 + hiện tiền + **thanh máu quái bên phải** (TopRight, gọn: tên + thanh máu) |
+| **REPOInfoKit 0.1.0** | Nâng cấp khởi đầu cấp 1 + hiện tiền; **thanh quái bên phải đã tắt mặc định** (F7 bật/tắt nếu muốn xem) |
 | **InfiniteAmmo 1.2.0** | Súng không tốn đạn |
+| **ShrinkCart 0.3.2** | Thu nhỏ đồ khi cho vào xe đẩy (host phải có; đã kèm sẵn trong pack) |
+| **ScalerCore 1.1.1 / REPOConfig 1.2.7 / MenuLib 2.6.0** | Thư viện bắt buộc của ShrinkCart |
 
 ## Cài đặt (bạn bè)
 
