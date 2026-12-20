@@ -17,6 +17,7 @@ PLUGINS = [
     "AlwaysMap-1.5.2", "InfiniteAmmo-1.2.0", "LateJoinSimple", "MorePlayersSimple",
     "MoreShopItems_Updated-4.3.2", "MoreUIPanel", "NoItemSpawnLimit",
     "NoOrbLimit-1.1.0", "REPOInfoKit-0.1.0", "RepoQoL",
+    "ShrinkCart-0.3.2", "ScalerCore-1.1.1", "REPOConfig-1.2.7", "MenuLib-2.6.0",
 ]
 CFGS = [
     "BepInEx.cfg", "dev.repoqol.cfg", "com.yanyan.repo.alwaysmap.cfg",
@@ -46,9 +47,10 @@ KIEM TRA NHANH:
 
 CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, token nhan theo setting cua host (ai co mod cung nhan).
+  - Da kem ShrinkCart 0.3.2 + ScalerCore + REPOConfig + MenuLib de choi chung voi ban be cai ShrinkCart (khong con bi kick).
   - Quai chet roi vat pham 100%, vat pham roi tren san (ca quai bay/tren tran).
-  - Minimap goc duoi trai net cao; hien cosmic box tren minimap + ban do lon (M).
-  - Thanh mau quai ben phai; shotgun x2; vo han dan/pin (host bat -> MOI nguoi trong phong deu duoc, ke ca khong cai mod); drop 100%; orb khong no.
+  - Minimap goc duoi trai net cao; cosmic box CHI hien tren minimap + ban do lon (M), khong hien marker tren man hinh.
+  - Thanh mau quai DA TAT mac dinh (F7 neu muon bat lai); shotgun ONE-SHOT ca Super Moon; vo han dan/pin (moi nguoi ke ca khong cai mod); drop 100%; orb khong no.
   - F6 mo menu RepoQoL; F7 bat/tat bang quai ben phai; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
 """
@@ -108,18 +110,17 @@ CACH CAI (3 buoc):
   Xong. Mo game la chay. Mod KHONG tu bat game.
 
 ------------------------------------------------------------
-CO GI TRONG DAY (10 mod)
+CO GI TRONG DAY (14 mod)
 ------------------------------------------------------------
-  RepoQoL 3.7.0          (mod rieng)
+  RepoQoL 3.8.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
-                         - CHI shotgun x2 sat thuong, vu khi khac goc
+                         - shotgun ONE-SHOT moi quai (ke ca Super Moon), vu khi khac goc
                          - orb khong phat no
-                         - sung/tool khong ton pin, bat tu vo han, stamina vo han
+                         - sung/tool khong ton pin, bat tu vo han, stamina vo han (moi nguoi duoc huong)
                          - chong quai spawn gan xe / trong phong nguoi choi
-                         - 20 hop my pham moi man (it nhat 4 UltraRare), token nhan theo setting cua host (vd x20)
-                         - thanh mau quai (built-in)
-                         - danh dau vi tri hop cosmetic tren MAN HINH khi o trong tam nhin
-                         - HIEN VI TRI COSMIC BOX TREN MINI-MAP va BAN DO LON
+                         - 20 hop my pham moi man (it nhat 4 UltraRare), token nhan theo setting cua host
+                         - thanh mau quai DA TAT mac dinh (F7 bat/tat bang quai ben phai neu muon)
+                         - HIEN VI TRI COSMIC BOX CHI TREN MINI-MAP va BAN DO LON (M), khong marker tren man hinh
                            (hinh thoi: trang=Common, xanh la=Uncommon,
                             xanh duong=Rare, hong tim=UltraRare)
                          - ca doi dung chung buff/nang cap voi host (host tu dong chia)
@@ -133,6 +134,10 @@ CO GI TRONG DAY (10 mod)
   LateJoinSimple 1.0.6   vao giua van (chi chu phong can); F1 mo cai dat, O mo/dong phong
   MorePlayersSimple      gioi han nguoi choi (di kem LateJoinSimple)
   MoreUIPanel            thu vien giao dien (di kem LateJoinSimple)
+  ShrinkCart 0.3.2       thu nho vat pham/vali khi cho vao xe day (host phai co -> da kem san)
+  ScalerCore 1.1.1       thu vien scale bat buoc cua ShrinkCart
+  REPOConfig 1.2.7       menu chinh config trong game (bat buoc cua ShrinkCart)
+  MenuLib 2.6.0          thu vien UI bat buoc cua REPOConfig
   NoOrbLimit 1.1.0       quai chet luon roi orb, khong gioi han
   MoreShopItems 4.3.2    shop nhieu do + them ke
   REPOInfoKit 0.1.0      nang cap khoi dau cap 1 + hien tien
@@ -243,7 +248,7 @@ def main():
         z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (18/12/2026)\n"
-                   "RepoQoL 3.7.0\n"
+                   "RepoQoL 3.8.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 5
