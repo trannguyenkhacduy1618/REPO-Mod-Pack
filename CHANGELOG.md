@@ -70,3 +70,10 @@
 - Shotgun one-shot ca Super Moon (enemyKill + damage lon).
 - Fix vat pham roi: raycast moi layer, bo qua collider quai/nguoi/vat the, spread quanh xac, tranh xep cung cho o mot so map.
 - Fingerprint moi: E219467618D1.
+
+## 21/12/2026 - Giam tai cho may yeu (giu map 512)
+- Boxes per level 20 -> 12; tat Enemy drops random item (bat lai F6 neu can).
+- AlwaysMap: giu Map render resolution=512, refresh 10->5, Map size 400->320, Show labels=false.
+- MoreShopItems: Health-Packs 15->5, Upgrades 5->3, Orbs 5->2, Crystals 10->4, Drones/Trackers 5->2, Guns/Melee 5->3, Grenades/Mines/Launchers 5->2.
+- ShrinkCart: scan interval 0.15-1 -> 0.5-2s; them cfg vao pack.
+- Fingerprint giu nguyen E219467618D1.
