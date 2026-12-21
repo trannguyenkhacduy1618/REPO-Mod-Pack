@@ -25,6 +25,7 @@ CFGS = [
     "com.reponoorblimit.host.cfg", "Jettcodey.MoreShopItems.cfg",
     "cn_xc.LateJoinSimple.cfg", "cn_xc.MoreUIPanel.cfg",
     "dyxc666.MorePlayersSimple.cfg", "HeroHanex.NoItemSpawnLimit.cfg",
+    "AngelcoMilk.ShrinkCart.cfg",
 ]
 
 QUICK_GUIDE = """============================================================
