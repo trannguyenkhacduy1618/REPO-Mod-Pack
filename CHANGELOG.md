@@ -77,3 +77,7 @@
 - MoreShopItems: Health-Packs 15->5, Upgrades 5->3, Orbs 5->2, Crystals 10->4, Drones/Trackers 5->2, Guns/Melee 5->3, Grenades/Mines/Launchers 5->2.
 - ShrinkCart: scan interval 0.15-1 -> 0.5-2s; them cfg vao pack.
 - Fingerprint giu nguyen E219467618D1.
+
+### 21/12/2026 - Hoan tac giam tai mod
+- Giu nguyen gameplay goc cua pack: Boxes per level=20, Enemy drops=true, MoreShopItems counts goc, ShrinkCart scan 0.15-1s, AlwaysMap refresh 10/size 400/labels=true, Map render resolution=512.
+- Huong den may yeu: cau hinh Windows/vendor/NVIDIA + RAM.
