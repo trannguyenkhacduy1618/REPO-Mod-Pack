@@ -81,3 +81,9 @@
 ### 21/12/2026 - Hoan tac giam tai mod
 - Giu nguyen gameplay goc cua pack: Boxes per level=20, Enemy drops=true, MoreShopItems counts goc, ShrinkCart scan 0.15-1s, AlwaysMap refresh 10/size 400/labels=true, Map render resolution=512.
 - Huong den may yeu: cau hinh Windows/vendor/NVIDIA + RAM.
+
+## 22/12/2026 - RepoQoL 3.9.0: ban nhe cho AlwaysMap
+- AlwaysMap Map refresh rate 10 -> 2 fps (giu Map render resolution=512, size 400, labels=true).
+- RepoQoL 3.9.0 them throttle: AlwaysMap MapExtras.Scan (quet ItemAttributes/PhysGrabCart) va VanillaMapRenderer.Scan (quet MeshRenderer toan map) chi chay moi 4s/lan (config AlwaysMap scan interval (s)=4, chinh 2-15s).
+- Cac config khac giu nguyen (20 hop, drop 100%, shop goc, ShrinkCart goc).
+- Fingerprint moi: 1CBED7A692E3.
