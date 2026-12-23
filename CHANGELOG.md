@@ -71,19 +71,7 @@
 - Fix vat pham roi: raycast moi layer, bo qua collider quai/nguoi/vat the, spread quanh xac, tranh xep cung cho o mot so map.
 - Fingerprint moi: E219467618D1.
 
-## 21/12/2026 - Giam tai cho may yeu (giu map 512)
-- Boxes per level 20 -> 12; tat Enemy drops random item (bat lai F6 neu can).
-- AlwaysMap: giu Map render resolution=512, refresh 10->5, Map size 400->320, Show labels=false.
-- MoreShopItems: Health-Packs 15->5, Upgrades 5->3, Orbs 5->2, Crystals 10->4, Drones/Trackers 5->2, Guns/Melee 5->3, Grenades/Mines/Launchers 5->2.
-- ShrinkCart: scan interval 0.15-1 -> 0.5-2s; them cfg vao pack.
-- Fingerprint giu nguyen E219467618D1.
-
-### 21/12/2026 - Hoan tac giam tai mod
-- Giu nguyen gameplay goc cua pack: Boxes per level=20, Enemy drops=true, MoreShopItems counts goc, ShrinkCart scan 0.15-1s, AlwaysMap refresh 10/size 400/labels=true, Map render resolution=512.
-- Huong den may yeu: cau hinh Windows/vendor/NVIDIA + RAM.
-
-## 22/12/2026 - RepoQoL 3.9.0: ban nhe cho AlwaysMap
-- AlwaysMap Map refresh rate 10 -> 2 fps (giu Map render resolution=512, size 400, labels=true).
-- RepoQoL 3.9.0 them throttle: AlwaysMap MapExtras.Scan (quet ItemAttributes/PhysGrabCart) va VanillaMapRenderer.Scan (quet MeshRenderer toan map) chi chay moi 4s/lan (config AlwaysMap scan interval (s)=4, chinh 2-15s).
-- Cac config khac giu nguyen (20 hop, drop 100%, shop goc, ShrinkCart goc).
-- Fingerprint moi: 1CBED7A692E3.
+## 23/12/2026 - Quay lai ban 3.8.0 (bo ban nhe AlwaysMap)
+- Ban 3.9.0 giam refresh map 2fps + throttle quet 4s lam map kho quan sat va van giat -> quay lai RepoQoL 3.8.0: AlwaysMap refresh 10, khong throttle, giu Map render resolution=512/size 400/labels=true.
+- Cac tinh nang khac giu nguyen (20 hop, token theo host, shotgun one-shot, ShrinkCart, drop 100%, thanh mau tat).
+- Fingerprint tro lai: E219467618D1.
