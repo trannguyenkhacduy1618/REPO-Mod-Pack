@@ -49,8 +49,7 @@ CO GI MOI:
   - 20 hop cosmetic moi man, it nhat 4 hop UltraRare, token nhan theo setting cua host (ai co mod cung nhan).
   - Da kem ShrinkCart 0.3.2 + ScalerCore + REPOConfig + MenuLib de choi chung voi ban be cai ShrinkCart (khong con bi kick).
   - Quai chet roi vat pham 100%, vat pham roi tren san (ca quai bay/tren tran).
-  - Minimap goc duoi trai net cao (512px); cosmic box CHI hien tren minimap + ban do lon (M).
-  - Ban nhe: giam do phan giai map xuong refresh 2fps va giam tan suat quet item/cart cua map (4s/lan) de het giat.
+  - Minimap goc duoi trai net cao; cosmic box CHI hien tren minimap + ban do lon (M), khong hien marker tren man hinh.
   - Thanh mau quai DA TAT mac dinh (F7 neu muon bat lai); shotgun ONE-SHOT ca Super Moon; vo han dan/pin (moi nguoi ke ca khong cai mod); drop 100%; orb khong no.
   - F6 mo menu RepoQoL; F7 bat/tat bang quai ben phai; F4 an/hien minimap; M ban do lon; F1 menu late join.
 ============================================================
@@ -113,7 +112,7 @@ CACH CAI (3 buoc):
 ------------------------------------------------------------
 CO GI TRONG DAY (14 mod)
 ------------------------------------------------------------
-  RepoQoL 3.9.0          (mod rieng)
+  RepoQoL 3.8.0          (mod rieng)
                          - quai chet roi 1 vat pham 100%
                          - shotgun ONE-SHOT moi quai (ke ca Super Moon), vu khi khac goc
                          - orb khong phat no
@@ -249,7 +248,7 @@ def main():
         z.writestr("CAP_NHAT.ps1", CAP_NHAT_PS1)
         z.writestr("PHIEN_BAN.txt",
                    "REPO Gui Ban v4 (18/12/2026)\n"
-                   "RepoQoL 3.9.0\n"
+                   "RepoQoL 3.8.0\n"
                    "Fingerprint: " + fp + "\n"
                    "Plugins: " + ", ".join(parts) + "\n")
         total += 5
