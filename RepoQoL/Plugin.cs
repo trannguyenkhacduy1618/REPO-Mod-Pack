@@ -10,11 +10,10 @@ using HarmonyLib;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace RepoQoL
 {
-    [BepInPlugin("dev.repoqol", "RepoQoL", "3.9.0")]
+    [BepInPlugin("dev.repoqol", "RepoQoL", "3.8.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -61,7 +60,6 @@ namespace RepoQoL
         public static ConfigEntry<bool> ShowLoadout;
         public static ConfigEntry<bool> LoadoutShowHp;
         public static ConfigEntry<KeyCode> EnemyBarKey;
-        public static ConfigEntry<float> AlwaysMapScanInterval;
 
         // ---- Menu --------------------------------------------------------
         public static ConfigEntry<bool> ShowMenu;
@@ -161,16 +159,13 @@ namespace RepoQoL
                 "Print the HP number next to each player name.");
             EnemyBarKey = Config.Bind("8. HUD", "Enemy bar toggle key", KeyCode.F7,
                 "Each player can press this key to show/hide the InfoKit enemy list on the right side. Client-side, saved to InfoKit config.");
-            AlwaysMapScanInterval = Config.Bind("10. Performance", "AlwaysMap scan interval (s)", 4f,
-                new ConfigDescription("AlwaysMap scans all items/carts on the map every second by default, which causes periodic stutter. RepoQoL throttles that heavy scan to this interval (2-15 seconds). Entity dots still move every frame; only the item/cart list refresh is slower.", new AcceptableValueRange<float>(2f, 15f)));
 
             new Harmony("dev.repoqol").PatchAll();
-            PatchAlwaysMapScanThrottle();
             BuildFingerprint();
             gameObject.AddComponent<NetWatch>();
             Watchdog.Start();
             Watchdog.Mark("plugin.awake done");
-            Logger.LogInfo("RepoQoL 3.9.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
+            Logger.LogInfo("RepoQoL 3.8.0 loaded: drops 100% / shotgun x" + ShotgunMultiplier.Value + " only / no orb explosion / cosmetic boxes " + CosmeticBoxMultiplier.Value + " (>=4 UltraRare, tokens x" + CosmeticTokenMultiplier.Value + ") + map markers / shared team buffs. Menu key: " + MenuKey.Value);
         }
 
         // A short hash of every plugin folder + the size of its DLLs. Host and client
@@ -265,24 +260,6 @@ namespace RepoQoL
                 }
             }
             catch (Exception e) { Plugin.Log?.LogWarning("Team buffs sync failed: " + e.Message); }
-        }
-
-        private static void PatchAlwaysMapScanThrottle()
-        {
-            try
-            {
-                var h = new Harmony("dev.repoqol.alwaysmap");
-                Type t1 = AccessTools.TypeByName("AlwaysMap.MapExtras");
-                MethodInfo m1 = t1 != null ? AccessTools.Method(t1, "Scan") : null;
-                if (m1 != null)
-                    h.Patch(m1, prefix: new HarmonyMethod(typeof(AlwaysMapScanThrottle), nameof(AlwaysMapScanThrottle.Prefix)));
-                Type t2 = AccessTools.TypeByName("AlwaysMap.VanillaMapRenderer");
-                MethodInfo m2 = t2 != null ? AccessTools.Method(t2, "Scan") : null;
-                if (m2 != null)
-                    h.Patch(m2, prefix: new HarmonyMethod(typeof(AlwaysMapRenderScanThrottle), nameof(AlwaysMapRenderScanThrottle.Prefix)));
-                if (Log != null) Log.LogInfo("AlwaysMap heavy scans throttled to every " + AlwaysMapScanInterval.Value + "s (item/cart scan + map renderer scan).");
-            }
-            catch (Exception e) { Log?.LogWarning("AlwaysMap throttle patch failed: " + e.Message); }
         }
 
         private static void BuildFingerprint()
@@ -918,7 +895,7 @@ namespace RepoQoL
             }
 
             if (menuVisible)
-                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.9.0");
+                windowRect = GUI.Window(918273, windowRect, DrawWindow, "REPO QoL 3.8.0");
         }
 
         private void DrawWindow(int id)
@@ -1290,50 +1267,6 @@ namespace RepoQoL
                 GUI.Label(new Rect(x - 10f, y - 18f, 100f, 16f), hp + " / " + max, barLabel);
             }
             GUI.color = old;
-        }
-    }
-
-    // ---- AlwaysMap performance: throttle its heavy FindObjectsByType scan ----
-    // AlwaysMap's Update() and MapExtras.Items()/Carts() call MapExtras.Scan() every second;
-    // with hundreds of items/carts that causes a visible hitch once per second. Only allow
-    // the scan every N seconds (scene change always forces one scan so markers never go stale).
-    internal static class AlwaysMapScanThrottle
-    {
-        private static float _nextScan;
-        private static int _scene;
-
-        public static bool Prefix()
-        {
-            try
-            {
-                float interval = Mathf.Clamp(Plugin.AlwaysMapScanInterval.Value, 2f, 15f);
-                int handle = SceneManager.GetActiveScene().handle;
-                if (handle != _scene) { _scene = handle; _nextScan = 0f; }
-                if (Time.unscaledTime < _nextScan) return false;
-                _nextScan = Time.unscaledTime + interval;
-            }
-            catch { }
-            return true;
-        }
-    }
-
-    internal static class AlwaysMapRenderScanThrottle
-    {
-        private static float _nextScan;
-        private static int _scene;
-
-        public static bool Prefix()
-        {
-            try
-            {
-                float interval = Mathf.Clamp(Plugin.AlwaysMapScanInterval.Value, 2f, 15f);
-                int handle = SceneManager.GetActiveScene().handle;
-                if (handle != _scene) { _scene = handle; _nextScan = 0f; }
-                if (Time.unscaledTime < _nextScan) return false;
-                _nextScan = Time.unscaledTime + interval;
-            }
-            catch { }
-            return true;
         }
     }
 
